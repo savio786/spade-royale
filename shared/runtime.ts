@@ -29,6 +29,8 @@ export interface RuntimeOptions {
   fillBotsAfterMs: number | null;
   /** auto-play for a human who doesn't act in time (null = wait forever) */
   turnTimeoutMs: number | null;
+  /** time to bid (defaults to turnTimeoutMs): bidding gets a little longer than playing a card */
+  bidTimeoutMs?: number;
   /** timed-out turns during one game before a player is removed (default 3); acting in between does not reset it */
   maxMissedTurns?: number;
   /** called when a player is removed for inactivity, before their seat goes to a computer player */
@@ -318,7 +320,7 @@ export class TableRuntime {
       const base = g.phase === 'bidding' ? 900 : 650;
       later(base + Math.random() * 600, auto);
     } else if (this.opts.turnTimeoutMs) {
-      const ms = this.grace ?? this.opts.turnTimeoutMs;
+      const ms = this.grace ?? (g.phase === 'bidding' ? (this.opts.bidTimeoutMs ?? this.opts.turnTimeoutMs) : this.opts.turnTimeoutMs);
       this.grace = null; this.turnMs = ms;
       this.deadline = Date.now() + ms;
       this.timer = setTimeout(() => { this.timer = null; if (!this.destroyed) this.timedOut(seat, auto); }, ms);

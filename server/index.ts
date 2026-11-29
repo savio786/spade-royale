@@ -32,6 +32,7 @@ const DIST = join(process.cwd(), 'dist');
 // Public tables wait this long for real people before computer players take the empty seats.
 const PUBLIC_FILL_MS = Number(process.env.FILL_MS || 8_000);
 const TURN_MS = Number(process.env.TURN_MS || 12000);
+const BID_MS = Number(process.env.BID_MS || 15000);   // bidding gets 15 s (playing a card stays 12 s)
 const MAX_MISSED = Number(process.env.MAX_MISSED_TURNS || 3);
 
 interface Room { id: string; code: string | null; hostId: string; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
@@ -184,7 +185,7 @@ function makeCode() {
 function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean): Room {
   const id = `t${++roomSeq}`;
   const rt = new TableRuntime({ ...settings, isPrivate }, {
-    hostId, botSpeed: Number(process.env.BOT_SPEED || 1), fillBotsAfterMs: isPrivate ? null : PUBLIC_FILL_MS, turnTimeoutMs: TURN_MS, maxMissedTurns: MAX_MISSED,
+    hostId, botSpeed: Number(process.env.BOT_SPEED || 1), fillBotsAfterMs: isPrivate ? null : PUBLIC_FILL_MS, turnTimeoutMs: TURN_MS, bidTimeoutMs: BID_MS, maxMissedTurns: MAX_MISSED,
     onInactive: (_seat, playerId) => {
       for (const c of room.clients) if (c.player?.id === playerId) {
         send(c, { t: 'kicked', reason: `You missed ${MAX_MISSED} turns this game, so you were disconnected from the table.` });
