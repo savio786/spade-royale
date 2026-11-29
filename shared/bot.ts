@@ -330,6 +330,13 @@ export const HIGH_SKILL_BET = 50_000;
 /** Tables with a bet at or above this use expert computer players: they count cards and play to the score. */
 export const EXPERT_SKILL_BET = 100_000;
 export const skillForBet = (bet: number): BotSkill => (bet >= EXPERT_SKILL_BET ? 'expert' : bet >= HIGH_SKILL_BET ? 'high' : 'medium');
+/** The level a computer player at this seat plays at: the table's level, except that a computer player whose partner is a person never plays below high
+ *  (a loose partner costs the person the game; a loose opponent doesn't). */
+export function botSkillAt(g: GameState, seat: number): BotSkill {
+  const table = skillForBet(g.settings.bet);
+  const partner = g.seats[(seat + 2) % 4];
+  return g.settings.mode === 'partners' && partner && !partner.bot && table === 'medium' ? 'high' : table;
+}
 
 /** High plays the full strategy. Medium misjudges some bids and makes occasional loose plays. */
 export function skilledBid(g: GameState, seat: number, skill: BotSkill): number {

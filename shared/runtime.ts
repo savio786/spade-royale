@@ -3,7 +3,7 @@
 // server for online/private tables (up to four humans, bots fill the gaps).
 import { CITIES, PublicStats, Action, applyAction, createGame, GameState, isFull, PublicState, RuleError, Seat, sideOf, startRound, TableSettings, viewFor } from './engine';
 import { logAction } from './playlog';
-import { botBid, botPlay, BOT_LINES, BOT_NAMES, pick, skilledBid, skilledPlay, skillForBet } from './bot';
+import { botBid, botPlay, BOT_LINES, BOT_NAMES, pick, skilledBid, skilledPlay, botSkillAt } from './bot';
 import { GIFT_BY_ID, MAX_GIFTS_PER_SEAT } from './gifts';
 import { BOT_PHOTOS } from './botphotos';
 
@@ -309,9 +309,10 @@ export class TableRuntime {
       return;
     }
     const seat = g.turn;
-    // computer players: high skill at big tables (25K+ bet), medium below. A timed-out human always gets the best move.
-    const skill = skillForBet(g.settings.bet);
+    // computer players: the table's level (medium below 50K, high from 50K, expert from 100K). A timed-out human always gets the best move.
+    // A computer player whose PARTNER is a person never plays below high: a loose partner costs the human the game, a loose opponent doesn't.
     const isBot = !!g.seats[seat]?.bot;
+    const skill = botSkillAt(g, seat);
     const auto = () => {
       if (this.g.phase === 'bidding') this.act(seat, { type: 'bid', seat, bid: isBot ? skilledBid(this.g, seat, skill) : botBid(this.g, seat) });
       else if (this.g.phase === 'playing') this.act(seat, { type: 'play', seat, card: isBot ? skilledPlay(this.g, seat, skill) : botPlay(this.g, seat) });
