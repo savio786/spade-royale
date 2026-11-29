@@ -207,7 +207,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
     }, 900);
     return () => clearTimeout(t);
   }, [st?.phase, st?.turn, st?.round, st?.hand, sent]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [fall] = useState(() => 1 + Math.floor(Math.random() * 4));   // which of the four fall / Thanksgiving rooms this table uses
+  const [xmas] = useState(() => 1 + Math.floor(Math.random() * 4));   // which of the four Christmas rooms this table uses
   useEffect(() => { if (p.settings.music !== false) music.start(p.settings.track); else music.stop(); }, [p.settings.music, p.settings.track]);
   useEffect(() => { music.atTable = true; return () => { music.atTable = false; music.stop(); }; }, []);
 
@@ -245,7 +245,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
   }, [drawn]);
 
   if (!view || !st) {
-    return <div className={`screen table-screen felt-bg fall-${fall}`}><div className="connecting">{tr("Connecting to table…")}</div>
+    return <div className={`screen table-screen felt-bg xmas-${xmas}`}><div className="connecting">{tr("Connecting to table…")}</div>
       <Pill color="ghost" onClick={leave}>{tr("Back")}</Pill></div>;
   }
 
@@ -262,7 +262,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
   for (const m of view.snap!.chat) if (!m.system && !m.text.startsWith('🎁:') && (!p.settings.chatOff || m.seat === me) && !isMutedId(p, st.seats[m.seat]?.id)) lastBySeat.set(m.seat, m);
 
   return (
-    <div className={`screen table-screen felt-bg fall-${fall}${hr ? ` hr hr-${hr}` : ''}${p.settings.bigCards ? ' big-cards' : ''}`} style={{ ...themeVars(hr ? highRollerTheme(hr) : activeTheme(p.theme, levelFromXp(p.xp))), ...(p.settings.fourColor ? FOUR_COLOR_VARS : {}) }}>
+    <div className={`screen table-screen felt-bg xmas-${xmas}${hr ? ` hr hr-${hr}` : ''}${p.settings.bigCards ? ' big-cards' : ''}`} style={{ ...themeVars(hr ? highRollerTheme(hr) : activeTheme(p.theme, levelFromXp(p.xp))), ...(p.settings.fourColor ? FOUR_COLOR_VARS : {}) }}>
       <div className="table-scene" style={{ backgroundImage: `url(/ui/city/${(st.settings.city || cityForBet(st.settings.bet)).toLowerCase().replace(/\s+/g, '')}.webp)` }} aria-hidden="true" />
       <div className="tbl-top-left">
         <button className="buy-coins small" onClick={() => store.open({ tab: 'coins' })}>{tr("BUY COINS")}</button>
