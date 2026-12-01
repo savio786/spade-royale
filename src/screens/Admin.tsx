@@ -7,8 +7,9 @@ interface Data { total: number; withEmail: number; byKind: Record<string, number
 interface Rep { n: number; at: number; byName: string; targetId: string; targetName: string; reason: string; note: string; targetBanned: boolean; targetMuted?: boolean }
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'muted' | 'suspended' | 'stats' | 'coins';
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'suspended' | 'stats' | 'coins';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
+interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
 interface WalletInfo { on: boolean; saved: { players: number; total: number; top: { id: string; name: string; kind: string; coins: number }[] }; live: { players: number; total: number; top: { id: string; name: string; coins: number }[] } }
 interface Stats { days: { day: string; active: number; events: Record<string, number> }[]; cohort: { day: string; size: number; d1: number | null; d7: number | null }[]; note: string }
@@ -43,6 +44,7 @@ export function AdminPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [chatRows, setChatRows] = useState<ChatRow[]>([]);
   const [guests, setGuests] = useState(false);   // list guests too (they have no email)
   useEffect(() => {
     document.title = 'Owner · Spade Haven';
@@ -66,6 +68,7 @@ export function AdminPage() {
       if (t === 'stats') setStats(await call('/api/admin/analytics'));
       if (t === 'coins') setWallet(await call('/api/admin/wallet'));
       if (t === 'review') setReview(await call('/api/admin/review'));
+      if (t === 'chat') setChatRows(((await call('/api/admin/chat')) as { rows: ChatRow[] }).rows);
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
       if (t === 'suspended') setBans(((await call('/api/admin/bans')) as { rows: BanRow[] }).rows);
       setAuthed(true);
@@ -131,7 +134,7 @@ export function AdminPage() {
         ) : (
           <>
             <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['muted', 'Chat off'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins']] as [Tab, string][]).map(([t, l]) => (
+              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins']] as [Tab, string][]).map(([t, l]) => (
                 <button key={t} className={`pill small-pill ${tab === t ? 'gold' : ''}`} onClick={() => go(t)}>{l}</button>
               ))}
               <button className="pill small-pill" onClick={() => void refresh()}>Refresh</button>
@@ -239,6 +242,20 @@ export function AdminPage() {
                     <td style={td}>This week {r.week.toLocaleString('en-US')}<br /><small style={{ opacity: .7 }}>all-time {r.allTime.toLocaleString('en-US')}</small></td>
                     <td style={td}>{r.signals.map((x, i) => <div key={i} style={{ marginBottom: 4 }}>⚑ {x.text}</div>)}</td>
                     <td style={td}>{actions({ id: r.id, name: r.name, banned: r.banned, muted: r.muted })}</td></tr>
+                ))}</tbody></table></div>
+            </>)}
+
+            {tab === 'chat' && (<>
+              <p>Everyone whose chat is on right now: a Chat Pass (bought or free invite days), VIP Club (which includes chat), or both. {chatRows.length} {chatRows.length === 1 ? 'player' : 'players'}.</p>
+              {chatRows.length === 0 && <p style={{ opacity: .7 }}>No one has chat switched on right now.</p>}
+              <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
+                <thead><tr>{['Player', 'Chat Pass until', 'VIP until', 'Bought'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+                <tbody>{chatRows.map((r) => (
+                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}>
+                    <td style={td}><b>{r.name}</b><br /><small style={{ opacity: .7 }}>{KIND[r.kind] ?? r.kind}{r.email ? ` · ${r.email}` : ''} · {r.id}</small></td>
+                    <td style={td}>{r.pass ? (r.passUntil === -1 ? 'Lifetime' : date(r.passUntil)) : '—'}</td>
+                    <td style={td}>{r.vip ? (r.vipUntil === -1 ? 'Lifetime' : date(r.vipUntil)) : '—'}</td>
+                    <td style={td}>{r.paid ? 'Yes' : 'Free'}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 

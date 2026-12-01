@@ -34,6 +34,17 @@ export function hasChatPass(playerId: string) {
   return active(store.chatUntil[playerId]) || isVip(playerId);
 }
 
+/** Everyone whose chat is on right now, for the owner's Admin page: from a Chat Pass (paid or free invite days), VIP, or both. until: ms epoch, -1 = lifetime. */
+export function chatAccessList() {
+  const ids = new Set([...Object.keys(store.chatUntil), ...Object.keys(store.vipUntil)]);
+  const paid = new Set(store.grants.map((g) => g.playerId));
+  return [...ids].flatMap((id) => {
+    const pass = active(store.chatUntil[id]), vip = active(store.vipUntil[id]);
+    if (!pass && !vip) return [];
+    return [{ id, pass, passUntil: pass ? store.chatUntil[id] : 0, vip, vipUntil: vip ? store.vipUntil[id] : 0, paid: paid.has(id) }];
+  });
+}
+
 /** Free Chat Pass days (invite rewards): adds to whatever the player already has. */
 export function grantChatDays(playerId: string, days: number) {
   const cur = store.chatUntil[playerId] ?? 0;
