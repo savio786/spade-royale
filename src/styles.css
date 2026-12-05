@@ -2470,3 +2470,36 @@ body.calm .cl-empty-img, body.calm .cc-ticket { animation: none; }
 .theme-grid.compact .tp-cards { margin-top: -18px; }
 .theme-grid.compact .tp-cards i { width: 14px; height: 19px; font-size: 10px; line-height: 19px; }
 .theme-grid.compact .theme-pick small { font-size: 11px; }
+
+/* ============ Phones: bigger, easier to tap ============
+   Only when the window's short side is 500px or less (body.phone). The game is drawn on a landscape stage that is scaled down to fit,
+   so on a phone everything shrinks to about half size: pop-ups use the whole screen and controls get a thumb-sized tap area. */
+body.phone .modal, body.phone .modal.wide, body.phone .modal.lb-modal, body.phone .modal.fr-modal, body.phone .modal.gs-modal, body.phone .modal.pe-modal { width: calc(100% - 24px); max-height: calc(100% - 20px); }
+body.phone .modal-close { width: 62px; height: 62px; font-size: 28px; translate: 12px -12px; }   /* bigger, grown outward so it never covers the title */
+body.phone .modal:has(.field) .modal-close { top: 8px; right: 8px; width: 76px; height: 76px; translate: none; }
+body.phone .modal-title { font-size: 54px; margin-bottom: 12px; }
+body.phone .modal .tabs { margin-bottom: 14px; } body.phone .modal .tab { height: 76px; font-size: 36px; }
+body.phone .modal:has(.field) { padding: 20px 34px 18px; }
+body.phone .modal:has(.field) .profile-form { gap: 12px; }
+body.phone .modal:has(.field) .field { gap: 10px; }
+body.phone .modal:has(.field) .field > span { font-size: 24px; }
+body.phone .modal:has(.field) input { height: 72px; font-size: 32px; border-radius: 16px; padding: 0 20px; }
+body.phone .modal:has(.field) .pill { min-height: 80px; font-size: 38px; padding: 0 34px; }
+body.phone .modal:has(.field) .muted, body.phone .modal:has(.field) .small { font-size: 28px; }
+body.phone .linkish { display: inline-block; font-size: 30px; padding: 10px 14px; }
+body.phone .guest-link { display: inline-block; padding: 18px 20px; }
+/* the quick tutorial offer */
+body.phone .tu-card { width: min(92%, 900px); padding: 34px 34px; }
+body.phone .tu-card h2 { font-size: 3.2rem; } body.phone .tu-card p { font-size: 2.1rem; }
+body.phone .tu-go { min-height: 104px; min-width: 380px; font-size: 48px; }
+body.phone .tu-later { font-size: 2rem; padding: 22px 16px; }
+body.phone .tu-skip { font-size: 1.9rem; padding: 16px 30px; top: 16px; right: 18px; }
+/* the "add to home screen" banner: the whole bar is one big tap target */
+body.phone .a2h, body.phone .a2h.a2h-top { width: calc(100% - 24px); padding: 18px 18px 18px 22px; gap: 20px; }
+body.phone .a2h .a2h-ico, body.phone .a2h.a2h-top .a2h-ico { width: 92px; height: 92px; font-size: 60px; border-radius: 22px; }
+body.phone .a2h .a2h-text b, body.phone .a2h.a2h-top .a2h-text b { font-size: 44px; }
+body.phone .a2h .a2h-text small, body.phone .a2h .a2h-text small b { font-size: 28px; }
+body.phone .a2h .a2h-add { min-width: 170px; height: 88px; font-size: 42px; }
+body.phone .a2h .a2h-x { width: 84px; height: 84px; font-size: 34px; }
+body.phone .a2h.a2h-top { top: 70px; }
+body.phone .modal .su-avatar summary { font-size: 28px; padding: 12px 4px; cursor: pointer; } body.phone .modal .su-avatar summary span { font-size: 28px; }

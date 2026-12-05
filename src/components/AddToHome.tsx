@@ -34,10 +34,12 @@ export function AddToHome({ installPrompt, landing }: { installPrompt: null | ((
 
   const close = () => { sfx.click(); write(DISMISS_KEY, String(Date.now())); setShow(false); };
   const add = () => { sfx.click(); installPrompt?.(); setShow(false); };
+  // the whole banner is a button: one tap installs where the browser allows it, otherwise it opens the step-by-step page
+  const tapBanner = () => { if (dev.inApp || !guide.supported || !installPrompt) { sfx.click(); window.location.href = '/install'; } else add(); };
   const where = dev.mobile ? 'your home screen' : dev.platform === 'mac' ? 'your Dock' : 'your desktop';
 
   return (
-    <div className={`a2h ${landing ? 'a2h-top' : ''}`} role="dialog" aria-label={`Add Spade Haven to ${where}`}>
+    <div className={`a2h ${landing ? 'a2h-top' : ''}`} role="dialog" aria-label={`Add Spade Haven to ${where}`} onClick={tapBanner} style={{ cursor: 'pointer' }}>
       <span className="a2h-ico" aria-hidden="true">♠</span>
       <div className="a2h-text">
         <b>Add Spade Haven to {where}</b>
@@ -48,9 +50,9 @@ export function AddToHome({ installPrompt, landing }: { installPrompt: null | ((
             : <small><Rich text={guide.short.replace('Share', '**Share**')} iconClass="a2h-share" /></small>}
       </div>
       {dev.inApp || !guide.supported
-        ? <a className="a2h-add" href="/install" onClick={() => sfx.click()}>HOW</a>
-        : installPrompt && <button className="a2h-add" onClick={add}>ADD</button>}
-      <button className="a2h-x" onClick={close} aria-label="Not now" title="Not now">✕</button>
+        ? <a className="a2h-add" href="/install" onClick={(e) => { e.stopPropagation(); sfx.click(); }}>HOW</a>
+        : installPrompt && <button className="a2h-add" onClick={(e) => { e.stopPropagation(); add(); }}>ADD</button>}
+      <button className="a2h-x" onClick={(e) => { e.stopPropagation(); close(); }} aria-label="Not now" title="Not now">✕</button>
     </div>
   );
 }
