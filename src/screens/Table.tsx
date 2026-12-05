@@ -7,6 +7,7 @@ import { Avatar, CardView, Coin, Icon, Modal, Pill } from '../components/ui';
 import { Card, legalCards, prizeFor, secondPrizeFor, sameCard, sideCount, sideOf, seatsOfSide, PublicState } from '../../shared/engine';
 import { botBid } from '../../shared/bot';
 import { net } from '../lib/net';
+import { freshReload } from '../lib/update';
 import { clickMark, type CtlView, type TableController } from '../lib/controller';
 import { cityForBet, fmt, levelFromXp, profile, publicStats, short, useProfile, xpForLevel } from '../lib/profile';
 import { PlayerCard, ReportDialog } from '../components/PlayerCard';
@@ -244,8 +245,17 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
     }));
   }, [drawn]);
 
+  // still no table after 10 seconds: say so, and offer a way out instead of leaving a frozen screen
+  const joined = !!(view && st);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (joined) { setSlow(false); return; } const t = setTimeout(() => setSlow(true), 10_000); return () => clearTimeout(t); }, [joined]);
   if (!view || !st) {
     return <div className={`screen table-screen felt-bg xmas-${xmas}`}><div className="connecting">{tr("Connecting to table…")}</div>
+      {slow && <div className="connecting-help" role="status">
+        <p>{tr("This is taking longer than usual.")}</p>
+        <p>{tr("Check your internet and turn off any VPN, then go Back and try again. Still stuck? Reload the game.")}</p>
+        <Pill color="green" onClick={() => { void freshReload(); }}>{tr("Reload the game")}</Pill>
+      </div>}
       <Pill color="ghost" onClick={leave}>{tr("Back")}</Pill></div>;
   }
 

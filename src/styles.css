@@ -2503,3 +2503,10 @@ body.phone .a2h .a2h-add { min-width: 170px; height: 88px; font-size: 42px; }
 body.phone .a2h .a2h-x { width: 84px; height: 84px; font-size: 34px; }
 body.phone .a2h.a2h-top { top: 70px; }
 body.phone .modal .su-avatar summary { font-size: 28px; padding: 12px 4px; cursor: pointer; } body.phone .modal .su-avatar summary span { font-size: 28px; }
+
+/* the connecting screen, when it takes too long */
+.connecting-help { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); width: min(78%, 820px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 30px 26px; text-align: center; color: #fff; background: rgba(8, 10, 40, .78); border: 2px solid rgba(255,255,255,.25); border-radius: 22px; }
+.connecting-help p { margin: 0; font-size: 26px; line-height: 1.35; }
+.connecting-help .pill { min-height: 64px; font-size: 30px; }
+body.phone .connecting-help p { font-size: 32px; }
+body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 0 40px; }
