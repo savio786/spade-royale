@@ -290,3 +290,5 @@ body.crows-site { background: var(--wine-3, #16020b); }
 @keyframes crowFlap { from { transform: scaleY(1) skewX(-6deg); } to { transform: scaleY(-.75) skewX(8deg); } }
 @media (prefers-reduced-motion: reduce) { .cf-wing { animation: none; } }
 .pcard.crows-rc .cc-pts { left: 9%; bottom: 6%; translate: 0 0; }
+/* your own picture sits in front of your hand: taps go through it to the cards underneath */
+.crows-screen .seat-bottom, .crows-screen .seat-bottom * { pointer-events: none !important; }
