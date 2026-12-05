@@ -31,13 +31,17 @@ export interface TableController {
   leave(): void;
 }
 
-export const TURN_MS = 12000;   // time to bid or play before the game does it for you
+export const TURN_MS = 12000;   // time to play a card before the game does it for you
+export const BID_MS = 15000;    // time to bid
 export const MAX_MISSED = 3;     // missed turns in one game before you're removed
 
 function me() {
   const p = profile.get();
   return { id: p.id, name: p.name || 'Guest', avatar: p.avatar, level: levelFromXp(p.xp), stats: publicStats(p) };
 }
+
+/** Timing only: when Play Now was pressed and when the table first drew (to find where a delay is). */
+export const clickMark = { click: 0, ctl: 0, sent: false };
 
 export class LocalController implements TableController {
   rt: TableRuntime;
@@ -47,7 +51,7 @@ export class LocalController implements TableController {
   constructor(settings: TableSettings, opts: { code?: string } = {}) {
     this.view = { snap: null, code: opts.code ?? null, host: true, online: false, error: null, settings, kicked: null, conn: 'ok' };
     this.rt = new TableRuntime(settings, {
-      hostId: me().id, fillBotsAfterMs: null, turnTimeoutMs: TURN_MS, maxMissedTurns: MAX_MISSED, botSpeed: profile.get().settings.fast ? 0.55 : 1,
+      hostId: me().id, fillBotsAfterMs: null, turnTimeoutMs: TURN_MS, bidTimeoutMs: BID_MS, maxMissedTurns: MAX_MISSED, botSpeed: profile.get().settings.fast ? 0.55 : 1,
       onInactive: () => { this.view = { ...this.view, kicked: `You missed ${MAX_MISSED} turns this game, so you were disconnected from the table.` }; this.subs.forEach((f) => f(this.view)); },
     });
     this.seat = this.rt.addHuman(me(), 0);
@@ -79,7 +83,12 @@ export class RemoteController implements TableController {
   private off: () => void;
   constructor(join: RemoteJoin) {
     this.view = { snap: null, code: null, host: false, online: true, error: null, settings: join.settings, kicked: null, conn: 'ok' };
+    const t0 = Date.now(), openAtStart = net.isOpen();
+    clickMark.ctl = t0; clickMark.sent = false;
+    let reported = false, joinedAt = 0;
     const offMsg = net.on((m) => {
+      if (m.t === 'joined' && !joinedAt) joinedAt = Date.now() - t0;
+      if (m.t === 'snap' && !reported) { reported = true; net.send({ t: 'perf', ms: Date.now() - t0, open: openAtStart, waited: joinedAt }); }
       if (m.t === 'watching') { this.watchId = m.tableId; this.update({ watching: true, settings: m.settings, error: null, conn: 'ok' }); }
       else if (m.t === 'joined') { this.tableId = m.tableId; this.update({ wallet: !!m.wallet, code: m.code, host: m.host, settings: m.settings, error: null, conn: 'ok' }); }
       else if (m.t === 'snap') this.update({ snap: { ...m.snap, state: this.watchId ? { ...m.snap.state, mySeat: 0 } : m.snap.state, skew: m.snap.serverNow ? m.snap.serverNow - Date.now() : 0 } });   // a watcher sees the table from the first seat, with no cards of their own

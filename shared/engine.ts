@@ -59,6 +59,7 @@ export interface GameState {
   leadSeat: number;
   spadesBroken: boolean;
   lastTrickWinner: number | null;
+  voids?: Record<string, true>;  // seat+suit pairs shown to be empty this round (a player who did not follow suit), e.g. "2H"
   played?: Card[];              // every card played so far this round (public; lets strong computer players count cards)
   scores: number[];             // per side (2 for partners, 4 for solo)
   bags: number[];               // per side
@@ -77,9 +78,9 @@ export const sideCount = (mode: Mode) => (mode === 'partners' ? 2 : 4);
 export const sideOf = (mode: Mode, seat: number) => (mode === 'partners' ? seat % 2 : seat);
 export const seatsOfSide = (mode: Mode, side: number) => (mode === 'partners' ? [side, side + 2] : [side]);
 
-/** Prize paid to each winning seat. Partners: both winners get 1.8x bet. Solo: winner gets 3.6x bet. */
+/** Prize paid to each winning seat. Partners: both winners get 1.8x bet. Solo: winner gets 3x bet. */
 export function prizeFor(settings: Pick<TableSettings, 'mode' | 'bet'>): number {
-  return Math.round(settings.bet * (settings.mode === 'partners' ? 1.8 : 3.6));
+  return Math.round(settings.bet * (settings.mode === 'partners' ? 1.8 : 3.0));
 }
 
 /** Solo only: second place gets their bet back (a loss on their record, but no coins lost; third and fourth lose the bet). */
@@ -159,6 +160,7 @@ export function startRound(g: GameState, rnd: () => number = Math.random): GameS
     spadesBroken: false,
     lastTrickWinner: null,
     played: [],
+    voids: {},
   };
 }
 
@@ -229,13 +231,14 @@ export function applyAction(g: GameState, a: Action, rnd: () => number = Math.ra
       const trick = [...g.trick, { seat: a.seat, card: a.card }];
       const played = [...(g.played ?? []), a.card];
       const spadesBroken = g.spadesBroken || a.card.s === 'S';
+      const voids = g.trick.length && a.card.s !== g.trick[0].card.s ? { ...(g.voids ?? {}), [a.seat + g.trick[0].card.s]: true as const } : g.voids;
       if (trick.length < 4) {
-        return { ...g, hands, trick, played, spadesBroken, turn: (a.seat + 1) % 4 };
+        return { ...g, hands, trick, played, spadesBroken, voids, turn: (a.seat + 1) % 4 };
       }
       const w = trickWinner(trick);
       const tricks = g.tricks.slice();
       tricks[w]++;
-      return { ...g, hands, trick, played, spadesBroken, tricks, lastTrickWinner: w, turn: w, phase: 'trickEnd' };
+      return { ...g, hands, trick, played, spadesBroken, voids, tricks, lastTrickWinner: w, turn: w, phase: 'trickEnd' };
     }
     case 'collect': {
       if (g.phase !== 'trickEnd') return g;
@@ -269,7 +272,7 @@ export function scoreRound(g: GameState): GameState {
         const worth = g.blind?.[s] ? 200 : 100;
         nilResults[s] = ok;
         delta[side] += ok ? worth : -worth;
-        won += g.tricks[s]; // a failed nil's tricks still count toward the partner's contract
+        // a failed nil's tricks do not count toward the partner's contract (and are not bags either)
       } else {
         contract += b;
         won += g.tricks[s];

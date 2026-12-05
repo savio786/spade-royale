@@ -1,3 +1,4 @@
+import { roundLogText } from '../../shared/playlog';
 import { t as tr, LANGS, setLang, useLang } from '../lib/i18n';
 import { rich } from '../lib/rich';
 import { PartnersArt, SoloArt } from '../components/ModeArt';
@@ -11,7 +12,7 @@ import { buy, CHAT_PASS_FOR_SALE, chatPassLabel, isTestMode, nativeStoreOff, pay
 import { facebookSignIn, loadAuthConfig, mountGoogleButton, showFacebook, type AuthConfig } from '../lib/auth';
 import { EmailModal } from './Login';
 import { PRODUCTS, priceLabel } from '../../shared/products';
-import { activeTheme, THEMES, themeVars } from '../lib/themes';
+import { activeTheme, THEMES, themeVars, unlockLevel } from '../lib/themes';
 import type { OnlineCounts } from '../../shared/protocol';
 import { sfx, vibrate } from '../lib/sound';
 import { track } from '../lib/track';
@@ -24,6 +25,7 @@ import { LIVE_SERVER } from '../lib/config';
 import { ShareIcon } from './Install';
 import type { SocialPerson } from '../../shared/protocol';
 import { Mode, prizeFor, secondPrizeFor } from '../../shared/engine';
+import { clickMark } from '../lib/controller';
 
 export interface StartRequest {
   mode: Mode; bet: number; minPoints: number; maxPoints: number;
@@ -48,7 +50,8 @@ export function LeaderboardModal({ onClose }: { onClose: () => void }) {
   const [last, setLast] = useState(false);   // false = this week, true = last week's final results
   const [inviting, setInviting] = useState(false);
   const [data, setData] = useState<Board | null | 'loading'>('loading');
-  useEffect(() => { let live = true; fetchBoard(p.id).then((b) => live && setData(b)); return () => { live = false; }; }, [p.id]);
+  const [tries, setTries] = useState(0);
+  useEffect(() => { let live = true; setData('loading'); fetchBoard(p.id).then((b) => live && setData(b)); return () => { live = false; }; }, [p.id, tries]);
   const b = data === 'loading' ? null : data;
   const ends = useCountdown(b?.endsAt ?? weekEndsAt());
 
@@ -80,6 +83,7 @@ export function LeaderboardModal({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           {data === 'loading' ? empty('Loading results…') : tab !== 'fame' ? (
+            rows.length === 0 && !b ? <div className="lb-empty"><Icon name="trophy" size={44} /><p>{tr('The leaderboard could not be loaded right now. Your wins this week still count on this device.')}</p><button className="inv-btn" onClick={() => { sfx.click(); setTries((n) => n + 1); }}>{tr('Try again')}</button></div> :
             rows.length === 0 ? empty(
               !b ? 'The leaderboard is shown when the game server is running. Your wins this week still count on this device.'
                 : tab === 'friends' ? `None of your friends ${last ? 'finished in last week’s results' : 'have won a game this week yet'}. Add friends by their player name.`
@@ -98,6 +102,7 @@ export function LeaderboardModal({ onClose }: { onClose: () => void }) {
                     </li>
                   ))}
                 </ol>
+                <p className="lb-note">{tr("Only games played at online tables count toward the rankings. Practice games against the computer don't.")} {tr("Rankings are by stakes won. Partners: a win adds your table's stake, a loss takes it off. Solo: 1st adds 1.8× the stake, 2nd adds the stake, 3rd and 4th lose it. The coins you collect are paid separately.")}</p>
               </>
             )
           ) : (
@@ -463,23 +468,23 @@ export function TrophyModal({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------- Table & card themes ----------------
-export function ThemePicker() {
+export function ThemePicker({ compact }: { compact?: boolean } = {}) {
   const p = useProfile();
   const lvl = levelFromXp(p.xp);
   const current = activeTheme(p.theme, lvl);
   return (
-    <div className="theme-grid" role="radiogroup" aria-label={tr("Table and card theme")}>
+    <div className={`theme-grid${compact ? ' compact' : ''}`} role="radiogroup" aria-label={tr("Table and card theme")}>
       {THEMES.map((t) => {
-        const open = lvl >= t.level;
+        const open = lvl >= unlockLevel(t);
         return (
           <button key={t.id} type="button" role="radio" aria-checked={current.id === t.id} disabled={!open}
             className={`theme-pick ${current.id === t.id ? 'on' : ''}`} style={themeVars(t)}
             onClick={() => { sfx.click(); profile.set({ theme: t.id }); }}
-            aria-label={open ? `${t.name} theme` : `${t.name} theme, unlocks at level ${t.level}`}>
+            aria-label={open ? `${t.name} theme` : `${t.name} theme, unlocks at level ${unlockLevel(t)}`}>
             <span className="tp-table"><span /></span>
             <span className="tp-cards" aria-hidden="true"><i style={{ color: t.suits.S }}>♠</i><i style={{ color: t.suits.H }}>♥</i><i style={{ color: t.suits.D }}>♦</i><i className="back" /></span>
             <small>{t.name}</small>
-            <em>{open ? (t.fourColor ? tr('Four-color deck') : tr('Classic deck')) : tr('Level {n}', { n: t.level })}</em>
+            <em>{open ? (t.fourColor ? tr('Four-color deck') : tr('Classic deck')) : tr('Level {n}', { n: unlockLevel(t) })}</em>
             {!open && <span className="tp-lock"><Icon name="lock" size={14} /></span>}
           </button>
         );
@@ -675,6 +680,12 @@ export function SettingsModal({ onClose, installPrompt }: { onClose: () => void;
         {LANGS.map((l) => <button key={l.id} className={`st-lang-btn ${lang === l.id ? 'on' : ''}`} aria-pressed={lang === l.id} lang={l.id} onClick={() => { sfx.click(); void setLang(l.id); }}>{l.name}</button>)}
       </div>
       <button className="st-replay" onClick={() => { onClose(); window.dispatchEvent(new Event('spade-tutorial')); }}>{tr("Replay the 60-second tutorial")}</button>
+      <button className="st-replay" onClick={() => {
+        const t = roundLogText();
+        if (!t) { toast('No rounds played yet on this device', 'error'); return; }
+        const done = () => toast('Copied: paste it into your message to the Spade Haven team');
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => toast('Could not copy', 'error')); else toast('Could not copy', 'error');
+      }}>{tr("Copy last rounds (to report a bad bot move)")}</button>
       <div className="st-music">
         <h3>BACKGROUND MUSIC <small>{tr("tap a track to hear it")}</small></h3>
         <MusicPicker />
@@ -778,7 +789,7 @@ export function ModeRulesModal({ mode, onClose }: { mode: Mode; onClose: () => v
         ? 'Every extra trick over your bid is a “bag” and adds no points. Your bags keep adding up from hand to hand, and every time they reach 10 you lose **100 points**, so don\'t win more than you need!'
         : 'Every extra trick over your bid is a “bag” and adds no points. Your team\'s bags keep adding up from hand to hand, and every time they reach 10 you lose **100 points**, so don\'t win more than you need!'))}</p>)}
       {sec('Winning', <p>{rich(tr(solo
-        ? "The game ends when a player reaches the table's top score or drops to its lowest score. The highest score wins, and the winner takes **3.6×** the bet. If two players are level at the top, the one with fewer bags wins; if the bags are level too, you play another hand."
+        ? "The game ends when a player reaches the table's top score or drops to its lowest score. The highest score wins, and the winner takes **3×** the bet. If two players are level at the top, the one with fewer bags wins; if the bags are level too, you play another hand."
         : "The game ends when a team reaches the table's top score or drops to its lowest score. The highest score wins, and **both partners** on the winning team take **1.8×** the bet. If two teams are level at the top, the one with fewer bags wins; if the bags are level too, you play another hand."))}</p>)}
       <Pill color="green" className="wide-btn" onClick={onClose}>{tr("GOT IT")}</Pill>
     </Modal>
@@ -824,9 +835,14 @@ export function CreateTableModal({ mode, onClose, onCreate, title = 'Create', pr
             <button className="round-btn" aria-label={tr("Raise maximum")} onClick={() => setXi(Math.min(MAX_STEPS.length - 1, xi + 1))}><Icon name="plus" /></button></span>
         </div>
       </div>
+      <div className="theme-box">
+        <div className="points-title">{tr("TABLE & CARDS")}</div>
+        <ThemePicker compact />
+      </div>
       {p.coins < bet ? <Pill color="gold" className="play-now-btn" onClick={() => store.open({ tab: 'coins', need: bet })}>{tr("BUY COINS")}</Pill> :
       <Pill color="green" className="play-now-btn" onClick={() => {
         const s = { bet, minPoints: MIN_STEPS[mi], maxPoints: MAX_STEPS[xi] };
+        clickMark.click = Date.now();
         profile.set({ lastTable: s });
         onCreate(s);
       }}>{tr("PLAY NOW")}</Pill>}

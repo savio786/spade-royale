@@ -6,7 +6,9 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { Avatar, CardView, Coin, Icon, Modal, Pill } from '../components/ui';
 import { Card, legalCards, prizeFor, secondPrizeFor, sameCard, sideCount, sideOf, seatsOfSide, PublicState } from '../../shared/engine';
 import { botBid } from '../../shared/bot';
-import type { CtlView, TableController } from '../lib/controller';
+import { net } from '../lib/net';
+import { freshReload } from '../lib/update';
+import { clickMark, type CtlView, type TableController } from '../lib/controller';
 import { cityForBet, fmt, levelFromXp, profile, publicStats, short, useProfile, xpForLevel } from '../lib/profile';
 import { PlayerCard, ReportDialog } from '../components/PlayerCard';
 import { music, sfx, vibrate } from '../lib/sound';
@@ -206,7 +208,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
     }, 900);
     return () => clearTimeout(t);
   }, [st?.phase, st?.turn, st?.round, st?.hand, sent]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [fall] = useState(() => 1 + Math.floor(Math.random() * 4));   // which of the four fall / Thanksgiving rooms this table uses
+  const [xmas] = useState(() => 1 + Math.floor(Math.random() * 4));   // which of the four Christmas rooms this table uses
   useEffect(() => { if (p.settings.music !== false) music.start(p.settings.track); else music.stop(); }, [p.settings.music, p.settings.track]);
   useEffect(() => { music.atTable = true; return () => { music.atTable = false; music.stop(); }; }, []);
 
@@ -232,8 +234,28 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
     onExit();
   };
 
+  // timing only: how long from pressing Play Now until the table has drawn (reported once per table)
+  const drawn = !!view && !!st;
+  useEffect(() => {
+    if (!drawn || clickMark.sent || !clickMark.click) return;
+    clickMark.sent = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const now = Date.now();
+      if (view?.online) net.send({ t: 'perf', ms: now - clickMark.click, open: true, waited: clickMark.ctl - clickMark.click, pre: clickMark.ctl - clickMark.click, paint: now - clickMark.ctl });
+    }));
+  }, [drawn]);
+
+  // still no table after 10 seconds: say so, and offer a way out instead of leaving a frozen screen
+  const joined = !!(view && st);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (joined) { setSlow(false); return; } const t = setTimeout(() => setSlow(true), 10_000); return () => clearTimeout(t); }, [joined]);
   if (!view || !st) {
-    return <div className={`screen table-screen felt-bg fall-${fall}`}><div className="connecting">{tr("Connecting to table…")}</div>
+    return <div className={`screen table-screen felt-bg xmas-${xmas}`}><div className="connecting">{tr("Connecting to table…")}</div>
+      {slow && <div className="connecting-help" role="status">
+        <p>{tr("This is taking longer than usual.")}</p>
+        <p>{tr("Check your internet and turn off any VPN, then go Back and try again. Still stuck? Reload the game.")}</p>
+        <Pill color="green" onClick={() => { void freshReload(); }}>{tr("Reload the game")}</Pill>
+      </div>}
       <Pill color="ghost" onClick={leave}>{tr("Back")}</Pill></div>;
   }
 
@@ -250,7 +272,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
   for (const m of view.snap!.chat) if (!m.system && !m.text.startsWith('🎁:') && (!p.settings.chatOff || m.seat === me) && !isMutedId(p, st.seats[m.seat]?.id)) lastBySeat.set(m.seat, m);
 
   return (
-    <div className={`screen table-screen felt-bg fall-${fall}${hr ? ` hr hr-${hr}` : ''}${p.settings.bigCards ? ' big-cards' : ''}`} style={{ ...themeVars(hr ? highRollerTheme(hr) : activeTheme(p.theme, levelFromXp(p.xp))), ...(p.settings.fourColor ? FOUR_COLOR_VARS : {}) }}>
+    <div className={`screen table-screen felt-bg xmas-${xmas}${hr ? ` hr hr-${hr}` : ''}${p.settings.bigCards ? ' big-cards' : ''}`} style={{ ...themeVars(hr ? highRollerTheme(hr) : activeTheme(p.theme, levelFromXp(p.xp))), ...(p.settings.fourColor ? FOUR_COLOR_VARS : {}) }}>
       <div className="table-scene" style={{ backgroundImage: `url(/ui/city/${(st.settings.city || cityForBet(st.settings.bet)).toLowerCase().replace(/\s+/g, '')}.webp)` }} aria-hidden="true" />
       <div className="tbl-top-left">
         <button className="buy-coins small" onClick={() => store.open({ tab: 'coins' })}>{tr("BUY COINS")}</button>
@@ -498,7 +520,7 @@ function ScorePanel({ st }: { st: PublicState }) {
   if (mode === 'partners') {
     const mySide = sideOf(mode, me), opp = 1 - mySide;
     const bidOf = (side: number) => seatsOfSide(mode, side).reduce((s, i) => s + (st.bids[i] ?? 0), 0);
-    const trOf = (side: number) => seatsOfSide(mode, side).reduce((s, i) => s + st.tricks[i], 0);
+    const trOf = (side: number) => seatsOfSide(mode, side).reduce((s, i) => s + (st.bids[i] === 0 ? 0 : st.tricks[i]), 0);
     const sides = [opp, mySide];
     return (
       <div className="score-panel">
@@ -691,7 +713,7 @@ function RoundSummary({ st, nextAt, now, onContinue }: { st: PublicState; nextAt
   const sideRow = (side: number) => {
     const seats = seatsOfSide(mode, side);
     return {
-      bid: seats.reduce((a, s) => a + (h.bids[s] ?? 0), 0), made: seats.reduce((a, s) => a + h.tricks[s], 0),
+      bid: seats.reduce((a, s) => a + (h.bids[s] ?? 0), 0), made: seats.reduce((a, s) => a + (h.bids[s] === 0 ? 0 : h.tricks[s]), 0),
       bags: h.bagsAdded[side], bonus: seats.reduce((a, s) => a + nilPts(s), 0), round: h.delta[side],
       pen: h.bagPenalty[side] ? -100 : 0, totalBags: st.bags[side], total: st.scores[side],
     };

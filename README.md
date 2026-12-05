@@ -134,7 +134,7 @@ The Online Lobby lists only public tables that have at least one real person at 
 
 ## Waiting for real players
 
-Every seat on a public table gets its own countdown. When someone opens a table, player 2 has **8 seconds** to join; if no real person takes the seat, a computer player sits down and a shorter **4-second** countdown starts for player 3, then again for player 4, so an empty table is full in about 16 seconds. A real player joining also starts a fresh countdown for the next seat. The table shows "Waiting for player N · a computer player joins in Xs". Anyone seated can tap **Start now** to fill all empty seats at once. Each table runs its own timers. Change the length with the `FILL_MS` environment variable in Render (milliseconds, default `8000`; later seats use half of it, at least 2.5 s). Private tables never add computer players on their own — the host decides.
+Every seat on a public table gets its own countdown. When someone opens a table, player 2 has **12 seconds** to join; if no real person takes the seat, a computer player sits down and a shorter **6-second** countdown starts for player 3, then again for player 4, so an empty table is full in about 24 seconds. A real player joining also starts a fresh countdown for the next seat. The table shows "Waiting for player N · a computer player joins in Xs". Anyone seated can tap **Start now** to fill all empty seats at once. Each table runs its own timers. Change the length with the `FILL_MS` environment variable in Render (milliseconds, default `12000`; later seats use half of it, at least 2.5 s). Private tables never add computer players on their own — the host decides.
 
 ## Computer player skill
 
@@ -142,7 +142,7 @@ Computer players play at **expert** skill at tables with a bet of 100,000 coins 
 
 ## Turn timer and inactivity
 
-- Players have **12 seconds** to bid or play a card, at online tables and against computer players. A green ring and a countdown show the time left.
+- Players have **15 seconds** to bid and **12 seconds** to play a card, at online tables and against computer players. A green ring and a countdown show the time left.
 - When time runs out, the game bids or plays for them based on their cards, and shows a warning ("1/3").
 - After **3 missed turns in the same game** (they don't need to be in a row) the player is disconnected from the table. A computer player takes the seat and the bet is lost. The count starts fresh with each new game.
 - To change these on the server, set `TURN_MS` (milliseconds) and `MAX_MISSED_TURNS` in Render → Environment. For games against computer players, change `TURN_MS` and `MAX_MISSED` in `src/lib/controller.ts`.
@@ -223,7 +223,7 @@ These are wired up in the UI but use placeholders until you add your own account
 - Every 10 bags costs 100 points.
 - Spades can't be led until they're broken, unless you hold only spades.
 - The game ends when any side reaches the max points or drops to the min points. The highest score wins, and a tie plays another round.
-- Prize: Partners winners get 1.8× the bet each. The Solo winner gets 3.6× the bet. VIP adds 10%.
+- Prize: Partners winners get 1.8× the bet each. The Solo winner gets 3× the bet. VIP adds 10%.
 
 Live site: https://play.sedigitaltransformation.com
 

@@ -2,7 +2,8 @@
 // Used in the browser for offline play (one human, three bots) and on the
 // server for online/private tables (up to four humans, bots fill the gaps).
 import { CITIES, PublicStats, Action, applyAction, createGame, GameState, isFull, PublicState, RuleError, Seat, sideOf, startRound, TableSettings, viewFor } from './engine';
-import { botBid, botPlay, BOT_LINES, BOT_NAMES, pick, skilledBid, skilledPlay, skillForBet } from './bot';
+import { logAction } from './playlog';
+import { botBid, botPlay, BOT_LINES, BOT_NAMES, pick, skilledBid, skilledPlay, botSkillAt } from './bot';
 import { GIFT_BY_ID, MAX_GIFTS_PER_SEAT } from './gifts';
 import { BOT_PHOTOS } from './botphotos';
 
@@ -28,6 +29,8 @@ export interface RuntimeOptions {
   fillBotsAfterMs: number | null;
   /** auto-play for a human who doesn't act in time (null = wait forever) */
   turnTimeoutMs: number | null;
+  /** time to bid (defaults to turnTimeoutMs): bidding gets a little longer than playing a card */
+  bidTimeoutMs?: number;
   /** timed-out turns during one game before a player is removed (default 3); acting in between does not reset it */
   maxMissedTurns?: number;
   /** called when a player is removed for inactivity, before their seat goes to a computer player */
@@ -257,6 +260,7 @@ export class TableRuntime {
       return null;
     }
     try {
+      logAction(this.g, a);
       this.g = applyAction(this.g, a);
     } catch (e) {
       if (e instanceof RuleError) return e.message;
@@ -305,9 +309,10 @@ export class TableRuntime {
       return;
     }
     const seat = g.turn;
-    // computer players: high skill at big tables (25K+ bet), medium below. A timed-out human always gets the best move.
-    const skill = skillForBet(g.settings.bet);
+    // computer players: the table's level (medium below 50K, high from 50K, expert from 100K). A timed-out human always gets the best move.
+    // A computer player whose PARTNER is a person never plays below high: a loose partner costs the human the game, a loose opponent doesn't.
     const isBot = !!g.seats[seat]?.bot;
+    const skill = botSkillAt(g, seat);
     const auto = () => {
       if (this.g.phase === 'bidding') this.act(seat, { type: 'bid', seat, bid: isBot ? skilledBid(this.g, seat, skill) : botBid(this.g, seat) });
       else if (this.g.phase === 'playing') this.act(seat, { type: 'play', seat, card: isBot ? skilledPlay(this.g, seat, skill) : botPlay(this.g, seat) });
@@ -316,7 +321,7 @@ export class TableRuntime {
       const base = g.phase === 'bidding' ? 900 : 650;
       later(base + Math.random() * 600, auto);
     } else if (this.opts.turnTimeoutMs) {
-      const ms = this.grace ?? this.opts.turnTimeoutMs;
+      const ms = this.grace ?? (g.phase === 'bidding' ? (this.opts.bidTimeoutMs ?? this.opts.turnTimeoutMs) : this.opts.turnTimeoutMs);
       this.grace = null; this.turnMs = ms;
       this.deadline = Date.now() + ms;
       this.timer = setTimeout(() => { this.timer = null; if (!this.destroyed) this.timedOut(seat, auto); }, ms);

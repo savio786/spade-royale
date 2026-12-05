@@ -224,6 +224,9 @@ function Stage({ children }: { children: React.ReactNode }) {
     return () => { clearTimeout(late); window.removeEventListener('resize', h); window.removeEventListener('orientationchange', turned); document.removeEventListener('focusout', done); };
   }, []);
   useEffect(() => { document.body.classList.toggle('rotated', d.rotated); }, [d.rotated]);
+  // A phone (short side of the window 500px or less): sign-in forms, pop-ups and links are drawn larger so they are easy to tap
+  const phone = Math.min(window.innerWidth, window.innerHeight) <= 500;
+  useEffect(() => { document.body.classList.toggle('phone', phone); }, [phone]);
   return (
     <div className="stage-outer felt-bg">
       <div className="stage" style={{ width: d.W, height: d.H, transform: `translate(-50%, -50%)${d.rotated ? ' rotate(90deg)' : ''} scale(${d.s})` }}>{children}</div>

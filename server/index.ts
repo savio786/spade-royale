@@ -10,6 +10,7 @@ import { isFreeChat } from '../shared/chat';
 import type { ClientMsg, PlayerHello, ServerMsg, TableSummary } from '../shared/protocol';
 import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
+import { initAudit, noteWin } from './audit';
 import { deleteRecord, getRecord, putRecord, storageKind } from './storage';
 import { createHash } from 'crypto';
 import { productById } from '../shared/products';
@@ -21,7 +22,7 @@ import { adminApi } from './admin';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
-import { MUTED_MESSAGE, SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, noteDevice, strike } from './moderation';
+import { MUTED_MESSAGE, SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, noteDevice, sameDevice, strike } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
 import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
@@ -29,8 +30,9 @@ import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip,
 const PORT = Number(process.env.PORT || 8787);
 const DIST = join(process.cwd(), 'dist');
 // Public tables wait this long for real people before computer players take the empty seats.
-const PUBLIC_FILL_MS = Number(process.env.FILL_MS || 8_000);
+const PUBLIC_FILL_MS = Number(process.env.FILL_MS || 12_000);
 const TURN_MS = Number(process.env.TURN_MS || 12000);
+const BID_MS = Number(process.env.BID_MS || 15000);   // bidding gets 15 s (playing a card stays 12 s)
 const MAX_MISSED = Number(process.env.MAX_MISSED_TURNS || 3);
 
 interface Room { id: string; code: string | null; hostId: string; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
@@ -104,6 +106,7 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
 /** verified = the connection proved it owns the account (key), which friends need; auth = that check in progress */
 interface Client { watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
 
+const healthLogs = new WeakMap<object, number>();   // how many health lines a connection has logged (capped)
 const rooms = new Map<string, Room>();
 const clients = new Set<Client>();
 let roomSeq = 0;
@@ -182,7 +185,7 @@ function makeCode() {
 function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean): Room {
   const id = `t${++roomSeq}`;
   const rt = new TableRuntime({ ...settings, isPrivate }, {
-    hostId, botSpeed: Number(process.env.BOT_SPEED || 1), fillBotsAfterMs: isPrivate ? null : PUBLIC_FILL_MS, turnTimeoutMs: TURN_MS, maxMissedTurns: MAX_MISSED,
+    hostId, botSpeed: Number(process.env.BOT_SPEED || 1), fillBotsAfterMs: isPrivate ? null : PUBLIC_FILL_MS, turnTimeoutMs: TURN_MS, bidTimeoutMs: BID_MS, maxMissedTurns: MAX_MISSED,
     onInactive: (_seat, playerId) => {
       for (const c of room.clients) if (c.player?.id === playerId) {
         send(c, { t: 'kicked', reason: `You missed ${MAX_MISSED} turns this game, so you were disconnected from the table.` });
@@ -195,15 +198,20 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean)
   rt.onGameOver = (g) => {
     // credit real winners on the weekly leaderboard (server-authoritative for online games)
     const prize = prizeFor(g.settings);
+    const solo = g.settings.mode === 'solo';
+    // the boards credit stakes, not the full payout, so totals stay low: partners winners get the stake (50,000 table = 50,000 each);
+    // solo is harder (1 of 4), so the winner gets 1.8x the stake (90,000) and 2nd place gets their stake (50,000). The coins paid by the wallet are unchanged.
+    const boardWin = Math.round(g.settings.bet * (solo ? 1.8 : 1));
     const winnerSeats = new Set<number>();
     for (const side of g.winners) for (const seat of seatsOfSide(g.settings.mode, side)) {
       winnerSeats.add(seat);
       const s = g.seats[seat];
-      if (s && !s.bot) credit(s, prize);   // the boards show the full prize a winner collects (a 50,000 partners game = 90,000)
+      if (s && !s.bot) { credit(s, boardWin); noteWin(s.id, 'online', prize); }
     }
-    // real players on the losing side(s) lose their bet from the weekly and all-time totals
-    // solo: 2nd place gets their bet back (their client refunds it): no board credit and no board debit
-    const second = g.settings.mode === 'solo' && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
+    // solo: 2nd place gets their bet back in coins (their client refunds it) and the stake on the board; third and fourth lose the stake from the board
+    const second = solo && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
+    const sec = second >= 0 ? g.seats[second] : null;
+    if (sec && !sec.bot) credit(sec, g.settings.bet);
     if (winnerSeats.size) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.bet); });
     walletPayout(room, winnerSeats, second);
     setTimeout(() => { if (room.clients.size === 0) closeRoom(room); }, 60_000);
@@ -288,6 +296,7 @@ function rejoin(c: Client, tableId: string) {
 /** Sits the player down. Returns the seat, or -1 (after telling them why). */
 function seatNow(c: Client, room: Room, paid: boolean): number {
   const p = c.player!;
+  if (browserConflict(room, p.id)) { send(c, { t: 'error', message: 'Another account from this browser is already at this table. Please choose a different table.' }); return -1; }
   const held = room.reserved?.get(p.id);   // a rematch table keeps your old seat (and so your team) for you
   // seats kept for the people from the last game are off limits to everyone else
   const heldForOthers = held === undefined ? [...(room.reserved?.values() ?? [])] : [];
@@ -302,8 +311,12 @@ function seatNow(c: Client, room: Room, paid: boolean): number {
   return seat;
 }
 
+/** Is another account from the same browser already sitting at this table? One person must not play against their own accounts. */
+const browserConflict = (room: Room, id: string) => room.rt.g.seats.some((s) => !!s && !s.bot && sameDevice(s.id, id));
+
 function seatClient(c: Client, room: Room) {
   if (!c.player) return send(c, { t: 'error', message: 'Say hello first' });
+  if (browserConflict(room, c.player.id)) return send(c, { t: 'error', message: 'Another account from this browser is already at this table. Please choose a different table.' });
   stopWatching(c);
   leave(c, false);
   if (!walletOn()) { seatNow(c, room, false); return; }
@@ -312,11 +325,19 @@ function seatClient(c: Client, room: Room) {
   c.seating = true;
   const p = c.player;
   void (async () => {
+    const t0 = Date.now();
     await c.auth;
+    const tAuth = Date.now() - t0;
     if (c.player !== p || !c.verified) { send(c, { t: 'error', message: 'Your account could not be verified. Close and reopen the game, then try again.' }); return; }
     const bet = room.rt.g.settings.bet;
-    await ensureWallet(p.id, await savedCoins(p.id).catch(() => null), p.stats?.coins ?? null);
-    const left = await escrowBet(p.id, bet, room.id);
+    // fast path: a player who already has a wallet just has the bet taken (2 database calls). Only a first-time or empty wallet looks up the saved account.
+    const t1 = Date.now();
+    let left = await escrowBet(p.id, bet, room.id);
+    const tBet = Date.now() - t1;
+    if (left === -1 && (await balanceOf(p.id)) === null) {
+      await ensureWallet(p.id, await savedCoins(p.id).catch(() => null), p.stats?.coins ?? null);
+      left = await escrowBet(p.id, bet, room.id);
+    }
     if (left < 0) {
       send(c, { t: 'error', message: left === -2 ? 'You are already sitting at a table' : 'You do not have enough coins for this table' });
       pushWallet(p.id, await balanceOf(p.id));
@@ -326,6 +347,7 @@ function seatClient(c: Client, room: Room) {
     const seat = ok ? seatNow(c, room, true) : -1;
     if (seat < 0) { pushWallet(p.id, await refundEscrow(p.id)); if (!ok) send(c, { t: 'error', message: 'That table is no longer available' }); return; }
     pushWallet(p.id, left);
+    console.log(`seat timing: auth ${tAuth}ms, bet ${tBet}ms, total ${Date.now() - t0}ms`);   // timing only: no names or ids
   })().catch((e) => { console.error('seat', e); send(c, { t: 'error', message: 'Could not join the table. Try again.' }); }).finally(() => { c.seating = false; });
 }
 
@@ -367,6 +389,13 @@ function handle(c: Client, m: ClientMsg) {
       void walletHello(c).catch((e) => console.error('wallet hello', e));
       return send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn() });
     }
+    case 'health': {
+      const n = (v: unknown) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? x : -1; };
+      const cnt = (healthLogs.get(c) ?? 0) + 1; healthLogs.set(c, cnt);
+      if (cnt <= 40) console.log(`client health: open ${n(m.up)} min, on ${String(m.screen).slice(0, 8)}, slowest click ${n(m.ev)}ms (${String(m.evName).slice(0, 12)}), page blocked ${n(m.lt)} times / ${n(m.ltMs)}ms, memory ${n(m.heap)}MB, page items ${n(m.dom)}`);
+      return;
+    }
+    case 'perf': { const ms = Math.round(Number(m.ms)), j = Math.round(Number(m.waited)); if (ms >= 0 && ms < 120000) console.log(m.paint !== undefined ? `client timing: click to table drawn ${ms}ms (button to connect ${Math.round(Number(m.pre))}ms, connect to drawn ${Math.round(Number(m.paint))}ms)` : `client timing: connect to first table update ${ms}ms (joined after ${Number.isFinite(j) ? j : '?'}ms, connection already open: ${m.open ? 'yes' : 'no'})`); return; }
     case 'wallet': return void walletHello(c).catch((e) => console.error('wallet', e));
     case 'earn': case 'spend': {
       const p = c.player;
@@ -421,7 +450,7 @@ function handle(c: Client, m: ClientMsg) {
     case 'unwatch': return stopWatching(c, true);
     case 'quick': {
       const s = sanitize(m.settings);
-      const match = [...rooms.values()].find((r) => !r.code && r.rt.g.phase === 'waiting' && r.rt.g.seats.some((x) => !x) &&
+      const match = [...rooms.values()].find((r) => !r.code && r.rt.g.phase === 'waiting' && r.rt.g.seats.some((x) => !x) && !(c.player && browserConflict(r, c.player.id)) &&
         r.rt.g.settings.mode === s.mode && r.rt.g.settings.bet === s.bet && r.rt.g.settings.maxPoints === s.maxPoints && r.rt.g.settings.minPoints === s.minPoints);
       return seatClient(c, match ?? createRoom(s, c.player?.id ?? '', false));
     }
@@ -609,7 +638,7 @@ function api(req: import('http').IncomingMessage, res: import('http').ServerResp
   }
   if (req.method === 'GET' && url.pathname === '/api/leaderboard') return json(res, 200, board(url.searchParams.get('id') || undefined));
   if (req.method === 'POST' && url.pathname === '/api/report') {
-    // results of games played against bots in the browser (online games are credited by the server itself)
+    // results of practice games played against bots in the browser: accepted but NOT counted on the boards (online games are credited by the server itself)
     let raw = '';
     req.on('data', (d) => { raw += d; if (raw.length > 2000) req.destroy(); });
     req.on('end', () => {
@@ -624,8 +653,9 @@ function api(req: import('http').IncomingMessage, res: import('http').ServerResp
         if (!id || !(bet >= 100 && bet <= 2_000_000) || (!lost && !(prize > 0 && prize <= max))) return json(res, 400, { error: 'invalid result' });
         if (!lost && now - (lastReport.get(id) ?? 0) < 30_000) return json(res, 429, { error: 'too many reports' });   // wins are throttled; a loss or forfeit is always recorded
         if (!lost) lastReport.set(id, now);
-        if (isBanned(id)) return json(res, 200, { ok: true });
-        guestName(id).then((gn) => { const who = { id, name: gn || String(b.name || 'Player'), avatar: cleanAvatar(b.avatar) }; if (lost) debit(who, b.leftNil === true ? Math.round(bet * 1.5) : bet); else credit(who, prize); });
+        // Practice games against computer players are played and reported by the player's own browser, so the server cannot check them.
+        // They no longer count on the weekly or all-time boards (only games run by the server do). The report is still noted for the owner's review list.
+        if (!lost && !isBanned(id)) noteWin(id, 'bot', prize);
         return json(res, 200, { ok: true });
       } catch { return json(res, 400, { error: 'bad json' }); }
     });
@@ -837,7 +867,7 @@ process.on('SIGTERM', () => {
   setTimeout(() => { void Promise.race([refunds, new Promise((r) => setTimeout(r, 4000))]).then(() => process.exit(0)); }, 1500);
 });
 
-Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initWallet()]).then(() => {
+Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initAudit(), initWallet()]).then(() => {
   http.listen(PORT, () => console.log(`Spade Haven server on http://localhost:${PORT} (ws path /ws) · storage: ${storageKind}`));
 });
 
