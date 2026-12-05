@@ -15,7 +15,7 @@ export const crowsServer = () => SERVER;
 async function call<T>(path: string, body?: object): Promise<T> {
   const r = await fetch(SERVER + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'The game server can’t be reached right now.');
+  if (!r.ok) throw new Error(j.message || j.error || 'The game server can’t be reached right now.');
   return j as T;
 }
 export const quickMatch = (target: number, bet = 0) => call<{ tableId: string }>('/quick', { target, bet }).then((r) => r.tableId);

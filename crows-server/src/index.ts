@@ -65,12 +65,14 @@ export default {
       }
       if (url.pathname === '/private' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { target?: number; bet?: number };
+        if (!(await lobby().allowNew(clientIp(req)))) return json({ message: 'You’ve made a lot of tables — please wait a few minutes.' }, 429);
         return json(await lobby().createPrivate(normTarget(b.target), normBet(b.bet)));
       }
       if (url.pathname === '/lobby') return json(await lobby().counts());
       if (url.pathname === '/tables') return json(await lobby().list());
       if (url.pathname === '/create' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { target?: number; bet?: number };
+        if (!(await lobby().allowNew(clientIp(req)))) return json({ message: 'You’ve made a lot of tables — please wait a few minutes.' }, 429);
         return json({ tableId: await lobby().create(normTarget(b.target), normBet(b.bet)) });
       }
       const code = url.pathname.match(/^\/code\/([A-Za-z]{5})$/)?.[1];
@@ -96,8 +98,23 @@ interface Entry { id: string; target: number; bet?: number; isPrivate: boolean; 
   /** made with "Create table" in the online lobby */ created?: boolean; seats?: (SeatInfo | null)[]; over?: boolean }
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
+/** The caller's internet address (Cloudflare adds it), used only to limit how fast tables can be made. */
+const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ?? 'local';
+const NEW_TABLES_PER_WINDOW = 6, NEW_TABLE_WINDOW_MS = 5 * 60e3;
+
 export class Lobby extends DurableObject<Env> {
   private tables: Record<string, Entry> = {};
+  /** recent "Create table" / private tables per internet address (kept in memory only) */
+  private made = new Map<string, number[]>();
+  /** At most 6 new tables in 5 minutes from one internet address, so nobody can flood the server with tables. */
+  async allowNew(ip: string): Promise<boolean> {
+    const now = Date.now();
+    const recent = (this.made.get(ip) ?? []).filter((t) => now - t < NEW_TABLE_WINDOW_MS);
+    if (recent.length >= NEW_TABLES_PER_WINDOW) { this.made.set(ip, recent); return false; }
+    recent.push(now); this.made.set(ip, recent);
+    if (this.made.size > 5000) this.made.clear();
+    return true;
+  }
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => { this.tables = (await ctx.storage.get<Record<string, Entry>>('tables')) ?? {}; });
