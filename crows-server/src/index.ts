@@ -1,6 +1,8 @@
 // Crows Haven game server (Cloudflare Worker + Durable Objects). Spades doesn't use any of this.
 //
 //  Board         the weekly leaderboard + Crows' Fame (like Spade Haven's): GET /board?pid=, POST /result
+//  Push          notifications (gift ready, free spin, weekly result, someone joined your table): GET /push/key,
+//                POST /push/subscribe, /push/schedule, /push/unsubscribe. Its signing key is made and kept inside it.
 //  Worker        HTTP: POST /quick, POST /create, POST /private, GET /code/:CODE, GET /tables, GET /lobby, GET /health · WebSocket: /ws/:tableId
 //  Lobby (one)   finds an open public table for "Play online", makes private tables with invite codes
 //  Table (each)  one table: seats, the game (shared/crows/engine), computer players (shared/crows/bot),
@@ -20,12 +22,14 @@ import { validateName, squash, isGuestName } from '../../shared/crows/names';
 import { CROWS_PORTRAITS } from '../../src/crows/portraits';
 import { BOT_PHOTOS } from '../../shared/botphotos';
 import { normBet, crowsCity, prizeOf } from '../../shared/crows/bets';
+import { buildPush, b64url, fromB64url } from './webpush';
 
 export interface Env {
   LOBBY: DurableObjectNamespace<Lobby>;
   TABLE: DurableObjectNamespace<Table>;
   NAMES: DurableObjectNamespace<Names>;
   BOARD: DurableObjectNamespace<Board>;
+  PUSH: DurableObjectNamespace<Push>;
   /** testing only: shorter countdowns, e.g. "0.1" */
   TIME_SCALE?: string;
 }
@@ -44,6 +48,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const lobby = () => env.LOBBY.get(env.LOBBY.idFromName('lobby'));
     const board = () => env.BOARD.get(env.BOARD.idFromName('board'));
+    const push = () => env.PUSH.get(env.PUSH.idFromName('push'));
     try {
       if (url.pathname === '/health') return json({ ok: true, game: 'crows-haven' });
       if (url.pathname === '/name' && req.method === 'POST') {
@@ -53,6 +58,15 @@ export default {
         return json(r);
       }
       if (url.pathname === '/board') return json(await board().board(url.searchParams.get('pid') ?? ''));
+      if (url.pathname === '/push/key') return json({ publicKey: await push().publicKey() });
+      if (url.pathname.startsWith('/push/') && req.method === 'POST') {
+        const b = await req.json().catch(() => ({})) as PushReq;
+        const pid = String(b.pid ?? '');
+        if (!(await env.NAMES.get(env.NAMES.idFromName('names')).verify(pid, String(b.secret ?? '')))) return json({ ok: false, message: 'Unknown player' }, 403);
+        if (url.pathname === '/push/subscribe') return json(await push().subscribe(pid, b));
+        if (url.pathname === '/push/schedule') return json(await push().schedule(pid, b));
+        if (url.pathname === '/push/unsubscribe') return json(await push().unsubscribe(pid));
+      }
       if (url.pathname === '/result' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { pid?: string; secret?: string; gameId?: string; won?: boolean; bet?: number; avatar?: string };
         const pid = String(b.pid ?? ''), name = await env.NAMES.get(env.NAMES.idFromName('names')).verify(pid, String(b.secret ?? ''));
@@ -302,6 +316,13 @@ export class Board extends DurableObject<Env> {
     return { ok: true, counted: true, rank: rank || null };
   }
 
+  /** Last week's final places (player id → rank), for the "claim your reward" notification. */
+  async lastWeekRanks(): Promise<{ week: string; ranks: Record<string, number> } | null> {
+    const m = await this.meta();
+    if (!m.lastWeek) return null;
+    return { week: m.lastWeek.week, ranks: Object.fromEntries(m.lastWeek.rows.map((r, i) => [r.pid, i + 1])) };
+  }
+
   /** a player changed their name (or picture): show the new one on the boards */
   async touch(pid: string, name: string, avatar: string | null) {
     const st = this.ctx.storage;
@@ -337,6 +358,166 @@ export class Board extends DurableObject<Env> {
   }
 }
 
+// ---------------------------------------------------------------- Push
+// Notifications, sent the standard web way (Web Push, encrypted end to end). The key that signs them is created inside
+// this object the first time and never leaves it. Timed reminders are held back during the player's night (22:00–08:00
+// their time). Each reminder is sent once per gift / spin / week; a phone that unsubscribed is forgotten.
+type PushPrefs = { gift: boolean; spin: boolean; week: boolean; table: boolean };
+interface PushReq { pid?: string; secret?: string; sub?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }; tz?: number; prefs?: Partial<PushPrefs>; nextGift?: number; nextSpin?: number }
+interface PushSub {
+  sub: { endpoint: string; keys: { p256dh: string; auth: string } };
+  tz: number; prefs: PushPrefs;
+  nextGift?: number; nextSpin?: number; sentGift?: number; sentSpin?: number;
+  weekly?: { at: number; title: string; body: string };
+  lastTableAt?: number;
+}
+const DEFAULT_PREFS: PushPrefs = { gift: true, spin: true, week: true, table: true };
+const PUSH_CONTACT = 'https://crows-haven.vercel.app';
+/** move a time out of the player's night (22:00–08:00 their local time) to 08:00 */
+function daytime(at: number, tzOffsetMin: number) {
+  const local = new Date(at - tzOffsetMin * 60e3);              // tz = Date.getTimezoneOffset() on their device
+  const h = local.getUTCHours();
+  if (h >= 8 && h < 22) return at;
+  const d = new Date(local);
+  if (h >= 22) d.setUTCDate(d.getUTCDate() + 1);
+  d.setUTCHours(8, 0, 0, 0);
+  return d.getTime() + tzOffsetMin * 60e3;
+}
+
+export class Push extends DurableObject<Env> {
+  private async keys(): Promise<{ jwk: JsonWebKey; publicKey: string }> {
+    const st = this.ctx.storage;
+    let k = await st.get<{ jwk: JsonWebKey; publicKey: string }>('vapid');
+    if (!k) {
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+      const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey;
+      const pub = new Uint8Array([4, ...fromB64url(jwk.x!), ...fromB64url(jwk.y!)]);
+      k = { jwk: { ...jwk, alg: 'ES256' }, publicKey: b64url(pub) };
+      await st.put('vapid', k);
+    }
+    return k;
+  }
+  async publicKey() { return (await this.keys()).publicKey; }
+
+  async subscribe(pid: string, b: PushReq) {
+    const e = b.sub?.endpoint, p256dh = b.sub?.keys?.p256dh, auth = b.sub?.keys?.auth;
+    if (!e || !/^https:\/\//.test(e) || e.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) return { ok: false, message: 'Bad subscription' };
+    const old = await this.ctx.storage.get<PushSub>(`s:${pid}`);
+    const rec: PushSub = {
+      ...old, sub: { endpoint: e, keys: { p256dh, auth } },
+      tz: Math.max(-840, Math.min(840, Number(b.tz) || 0)),
+      prefs: { ...DEFAULT_PREFS, ...old?.prefs, ...prefsFrom(b.prefs) },
+    };
+    this.times(rec, b);
+    await this.ctx.storage.put(`s:${pid}`, rec);
+    await this.plan();
+    return { ok: true, prefs: rec.prefs };
+  }
+  async schedule(pid: string, b: PushReq) {
+    const rec = await this.ctx.storage.get<PushSub>(`s:${pid}`);
+    if (!rec) return { ok: false };
+    if (b.prefs) rec.prefs = { ...rec.prefs, ...prefsFrom(b.prefs) };
+    if (b.tz !== undefined) rec.tz = Math.max(-840, Math.min(840, Number(b.tz) || 0));
+    this.times(rec, b);
+    await this.ctx.storage.put(`s:${pid}`, rec);
+    await this.plan();
+    return { ok: true, prefs: rec.prefs };
+  }
+  async unsubscribe(pid: string) { await this.ctx.storage.delete(`s:${pid}`); return { ok: true }; }
+
+  private times(rec: PushSub, b: PushReq) {
+    const now = Date.now(), ok = (t: unknown) => typeof t === 'number' && t > now - 864e5 && t < now + 8 * 864e5;
+    if (ok(b.nextGift)) rec.nextGift = b.nextGift;
+    if (ok(b.nextSpin)) rec.nextSpin = b.nextSpin;
+  }
+
+  /** a table asks: tell this player something now (someone joined / the game is starting) — at most one every 2 minutes */
+  async tableNudge(pid: string, title: string, body: string) {
+    const rec = await this.ctx.storage.get<PushSub>(`s:${pid}`);
+    if (!rec || !rec.prefs.table || (rec.lastTableAt && Date.now() - rec.lastTableAt < 120e3)) return;
+    rec.lastTableAt = Date.now();
+    await this.ctx.storage.put(`s:${pid}`, rec);
+    await this.send(pid, rec, { title, body, tag: 'table' }, 300);
+  }
+
+  private async send(pid: string, rec: PushSub, payload: { title: string; body: string; tag: string }, ttl = 6 * 3600) {
+    try {
+      const { jwk, publicKey } = await this.keys();
+      const r = await buildPush(rec.sub, { ...payload, url: '/#play' }, jwk, publicKey, PUSH_CONTACT, ttl);
+      const res = await fetch(r.endpoint, { method: 'POST', headers: r.headers, body: r.body });
+      console.log(`push ${payload.tag} → ${new URL(rec.sub.endpoint).host}: ${res.status}`);
+      if (res.status === 404 || res.status === 410) await this.ctx.storage.delete(`s:${pid}`);   // the phone unsubscribed
+      return res.ok;
+    } catch (e) { console.log(`push ${payload.tag} failed: ${(e as Error).message}`); return false; }
+  }
+
+  /** when the next reminder is due (and the weekly check), wake up then */
+  private async plan() {
+    const now = Date.now();
+    let next = nextWeekCheck(now);
+    for (const rec of (await this.ctx.storage.list<PushSub>({ prefix: 's:' })).values()) {
+      for (const t of this.due(rec)) next = Math.min(next, t);
+    }
+    const cur = await this.ctx.storage.getAlarm();
+    const at = Math.max(now + 30e3, next);
+    if (cur === null || cur > at || cur < now) await this.ctx.storage.setAlarm(at);
+  }
+  private due(rec: PushSub): number[] {
+    const out: number[] = [];
+    if (rec.prefs.gift && rec.nextGift && rec.sentGift !== rec.nextGift) out.push(daytime(rec.nextGift, rec.tz));
+    if (rec.prefs.spin && rec.nextSpin && rec.sentSpin !== rec.nextSpin) out.push(daytime(rec.nextSpin, rec.tz));
+    if (rec.prefs.week && rec.weekly) out.push(rec.weekly.at);
+    return out;
+  }
+
+  async alarm() {
+    const now = Date.now(), st = this.ctx.storage;
+    // a new week: tell last week's top 100 they have a reward to claim
+    const wk = weekKey();
+    if ((await st.get<string>('weeklyDone')) !== wk && now >= new Date(wk + 'T00:00:00Z').getTime() + 5 * 60e3) {
+      await st.put('weeklyDone', wk);
+      const last = await this.env.BOARD.get(this.env.BOARD.idFromName('board')).lastWeekRanks();
+      if (last) {
+        for (const [key, rec] of await st.list<PushSub>({ prefix: 's:' })) {
+          const rank = last.ranks[key.slice(2)];
+          const reward = rank ? rewardFor(rank) : 0;
+          if (!reward || !rec.prefs.week) continue;
+          rec.weekly = { at: daytime(now, rec.tz), title: `You finished #${rank} last week! 🏆`, body: `Your ${reward.toLocaleString('en-US')} coin reward is waiting — open the leaderboard to claim it.` };
+          await st.put(key, rec);
+        }
+      }
+    }
+    let sent = 0;
+    for (const [key, rec] of await st.list<PushSub>({ prefix: 's:' })) {
+      if (sent >= 300) break;   // the rest go on the next wake-up
+      const pid = key.slice(2);
+      let changed = false;
+      if (rec.prefs.gift && rec.nextGift && rec.sentGift !== rec.nextGift && now >= daytime(rec.nextGift, rec.tz)) {
+        rec.sentGift = rec.nextGift; changed = true; sent++;
+        await this.send(pid, rec, { title: 'Your daily gift is ready 🎁', body: 'Free coins are waiting in Crows Haven — keep your streak going!', tag: 'gift' });
+      }
+      if (rec.prefs.spin && rec.nextSpin && rec.sentSpin !== rec.nextSpin && now >= daytime(rec.nextSpin, rec.tz)) {
+        rec.sentSpin = rec.nextSpin; changed = true; sent++;
+        await this.send(pid, rec, { title: 'Free spin ready 🎡', body: 'The Mega Bonus wheel is ready — spin it for free coins.', tag: 'spin' });
+      }
+      if (rec.weekly && now >= rec.weekly.at) {
+        const w = rec.weekly; delete rec.weekly; changed = true; sent++;
+        if (rec.prefs.week) await this.send(pid, rec, { title: w.title, body: w.body, tag: 'week' }, 24 * 3600 - 60);
+      }
+      if (changed && (await st.get(key))) await st.put(key, rec);
+    }
+    await this.plan();
+  }
+}
+const prefsFrom = (p?: Partial<PushPrefs>): Partial<PushPrefs> => {
+  const out: Partial<PushPrefs> = {};
+  for (const k of ['gift', 'spin', 'week', 'table'] as const) if (typeof p?.[k] === 'boolean') out[k] = p[k];
+  return out;
+};
+const nextWeekCheck = (now: number) => new Date(weekKey(new Date(now)) + 'T00:00:00Z').getTime() + 7 * 864e5 + 5 * 60e3;
+/** the same rank rewards as Spade Haven's leaderboard (claimed in the game) */
+const rewardFor = (rank: number) => (rank === 1 ? 50000 : rank === 2 ? 25000 : rank === 3 ? 10000 : rank <= 10 ? 5000 : rank <= 50 ? 2500 : rank <= 100 ? 1000 : 0);
+
 // ---------------------------------------------------------------- Table
 interface Player { pid: string; name: string; avatar: string; token: string; human: boolean; away: boolean; goneAt: number | null; missed: number; level: number }
 interface TableData {
@@ -352,7 +533,7 @@ interface TableData {
 }
 interface Att { seat: number }
 
-const BASE = { FILL: 5_000, FILL_GAP: 5_000, CREATED_WAIT: 30_000, START: 600, TURN: 20_000, NEST: 40_000, BOT: 900, NEST_BOT: 1_500, COLLECT: 1_300, NEXT: 15_000, GRACE: 8_000, EMPTY_CLOSE: 90_000, OVER_CLOSE: 120_000 };
+const BASE = { FILL: 5_000, FILL_GAP: 5_000, CREATED_WAIT: 30_000, START: 600, TURN: 20_000, NEST: 40_000, BOT: 900, NEST_BOT: 1_500, COLLECT: 1_300, NEXT: 15_000, GRACE: 8_000, WAIT_GRACE: 120_000, EMPTY_CLOSE: 90_000, OVER_CLOSE: 120_000 };
 const AVATAR_RE = /^(a|p|b|c|f|t)\d{1,3}$/;
 const ALL_PORTRAITS = [...CROWS_PORTRAITS, ...BOT_PHOTOS];
 
@@ -475,7 +656,14 @@ export class Table extends DurableObject<Env> {
       ws.serializeAttachment({ seat: i } satisfies Att);
       this.send(ws, { t: 'joined', seat: i, token: p.token, info: this.info() });
       await this.tick(true);
-      if (joined) await this.report(true);
+      if (joined) {
+        await this.report(true);
+        // anyone already sitting here who has switched away from the game gets a nudge
+        for (const [j, q] of t.players.entries()) {
+          if (j === i || !q?.human || this.sockets(j).length) continue;
+          this.nudge(q.pid, `${p.name} joined your table`, 'Come back to Crows Haven — the game starts soon.');
+        }
+      }
       return;
     }
     if (!me || !me.human) return;
@@ -516,6 +704,12 @@ export class Table extends DurableObject<Env> {
     }
   }
 
+  /** a notification to a player who isn't looking at the game right now (never holds up the table) */
+  private nudge(pid: string, title: string, body: string) {
+    if (!pid) return;
+    this.ctx.waitUntil(this.env.PUSH.get(this.env.PUSH.idFromName('push')).tableNudge(pid, title, body).catch(() => {}));
+  }
+
   async webSocketClose(ws: WebSocket) {
     if (!this.t) return;
     const seat = (ws.deserializeAttachment() as Att | null)?.seat ?? -1;
@@ -544,7 +738,8 @@ export class Table extends DurableObject<Env> {
     if (!t) return;
     const times = [t.fillAt, t.startAt, t.turnAt, t.botAt, t.collectAt, t.nextAt, t.closeAt,
       t.emptySince !== null ? t.emptySince + this.ms.EMPTY_CLOSE : null,
-      ...t.players.map((p) => (p?.goneAt ? p.goneAt + this.ms.GRACE + 50 : null))].filter((x): x is number => x !== null);
+      ...t.players.map((p) => (p?.goneAt ? p.goneAt + this.ms.GRACE + 50 : null)),
+      ...(t.g.phase === 'waiting' ? t.players.map((p) => (p?.goneAt ? p.goneAt + this.ms.WAIT_GRACE + 50 : null)) : [])].filter((x): x is number => x !== null);
     if (times.length) await this.ctx.storage.setAlarm(Math.max(Date.now() + 20, Math.min(...times)));
   }
 
@@ -570,8 +765,9 @@ export class Table extends DurableObject<Env> {
 
     const g = t.g;
     if (g.phase === 'waiting') {
-      // someone who lost connection before the game started gives their seat back
-      const gone = t.players.findIndex((p) => p?.human && p.goneAt !== null && now - p.goneAt > ms.GRACE);
+      // someone who lost connection before the game started gives their seat back — after 2 minutes, so a player who
+      // switched apps on their phone keeps it (and gets a notification when someone joins or the game starts)
+      const gone = t.players.findIndex((p) => p?.human && p.goneAt !== null && now - p.goneAt > ms.WAIT_GRACE);
       if (gone >= 0) { t.players[gone] = null; t.g = { ...g, seats: g.seats.map((s, j) => (j === gone ? null : s)) }; t.fillAt = null; void this.report(); return true; }
       if (t.players.every(Boolean)) {
         t.fillAt = null;
@@ -579,6 +775,7 @@ export class Table extends DurableObject<Env> {
         if (due(t.startAt)) {
           t.startAt = null;
           t.g = startRound(g);
+          for (const [j, q] of t.players.entries()) if (q?.human && !this.sockets(j).length) this.nudge(q.pid, 'Your game is starting!', 'The cards are being dealt at your Crows Haven table.');
           void this.report();
           t.players.forEach((p, i) => { if (p && !p.human && Math.random() < 0.5) this.botSays(i, pick(BOT_GREET), 800 + Math.random() * 2500); });
           return true;

@@ -16,6 +16,10 @@ name = "NAMES"
 class_name = "Names"
 
 [[durable_objects.bindings]]
+name = "PUSH"
+class_name = "Push"
+
+[[durable_objects.bindings]]
 name = "BOARD"
 class_name = "Board"
 
@@ -30,3 +34,7 @@ new_sqlite_classes = ["Names"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Board"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Push"]

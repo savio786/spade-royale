@@ -3,6 +3,7 @@
 //  · online with other people on the Crows Haven game server (OnlineTable — see ./online.ts and crows-server/)
 // Spades' Table.tsx is not used or changed.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useCardFlight } from './cardFlight';
 import './crows.css';
 import {
   applyAction, createGame, startRound, legalCards, viewFor, sameCard, sideOf, partnerOf, minNextBid, canAskRedeal, sortHand,
@@ -192,6 +193,8 @@ function TableUI({ src }: { src: Source }) {
   const [picked, setPicked] = useState<Card[]>([]);
   const [trump, setTrump] = useState<Colour | null>(null);
   const rel = (seat: number) => POS[(seat - ME + 4) % 4];
+  // cards fly into the middle from your hand or the player's seat, and the won trick slides to the winner
+  const flight = useCardFlight(st.trick, st.round, st.phase === 'trickEnd' ? st.lastTrickWinner : null, (seat) => rel(seat));
   const myTurn = st.turn === ME && st.phase !== 'waiting';
   const legal = useMemo(() => legalCards(g, ME), [g, ME]);
   const choosingNest = st.phase === 'nest' && st.highBidder === ME;
@@ -221,7 +224,7 @@ function TableUI({ src }: { src: Source }) {
     }
     if (st.phase !== 'playing') return;
     if (!myTurn) return toast(`Wait for your turn — ${st.seats[st.turn]?.name ?? 'another player'} is playing`);
-    if (legal.some((l) => sameCard(l, c))) { sfx.card(); act({ type: 'play', seat: ME, card: c }); return; }
+    if (legal.some((l) => sameCard(l, c))) { flight.launchFromHand(c); sfx.card(); act({ type: 'play', seat: ME, card: c }); return; }
     const led = suitOf(st.trick[0].card, st.trump);
     toast(`Follow suit: play ${led === 'crow' ? 'trump' : `a ${COLOUR_NAME[led as Colour].toLowerCase()} card`}${led === st.trump ? ' (trump)' : ''} — or the Crow`);
   };
@@ -337,8 +340,8 @@ function TableUI({ src }: { src: Source }) {
             )}
             {st.phase === 'bidding' && !myTurn && <div className="center-msg"><b>CHOOSE YOUR BID</b><span className="cm-name">{st.seats[st.turn]?.name}</span></div>}
             {st.phase === 'nest' && !choosingNest && <div className="center-msg"><b>TAKING THE NEST</b><span className="cm-name">{st.seats[st.highBidder!]?.name} · {st.highBid}</span></div>}
-            <div className="trick">
-              {st.trick.map((t) => <CrowCard key={`${st.round}-${t.card.s}${t.card.r}`} card={t.card} trump={isTrump(t.card)} className={`tcard crows-tin at-${rel(t.seat)}`} />)}
+            <div className="trick" ref={flight.trickRef}>
+              {st.trick.map((t) => <CrowCard key={`${st.round}-${t.card.s}${t.card.r}`} dataCard={`${t.card.s}${t.card.r}`} card={t.card} trump={isTrump(t.card)} className={`tcard ${flight.on ? '' : 'crows-tin'} at-${rel(t.seat)}`} />)}
             </div>
             {st.phase === 'trickEnd' && st.lastTrickWinner !== null && (() => {
               const pts = pointsOf(st.trick.map((t) => t.card));
@@ -366,7 +369,7 @@ function TableUI({ src }: { src: Source }) {
           const ok = myTurn && st.phase === 'playing' && legal.some((l) => sameCard(l, c));
           const isPicked = picked.some((x) => sameCard(x, c));
           const cls = choosingNest ? `pick ${isPicked ? 'picked' : ''}` : `${ok ? 'legal' : ''} ${myTurn && st.phase === 'playing' && !ok ? 'dim' : ''}`;
-          return <CrowCard key={`${st.round}-${c.s}${c.r}`} card={c} style={pos} className={`hcard deal ${cls}`} trump={isTrump(c)} onClick={() => clickCard(c)} />;
+          return <CrowCard key={`${st.round}-${c.s}${c.r}`} dataCard={`${c.s}${c.r}`} card={c} style={pos} className={`hcard deal ${cls}`} trump={isTrump(c)} onClick={() => clickCard(c)} />;
         })}
       </div>
       {turnLeft !== null && <div className={`turn-clock ${turnLeft <= 5 ? 'hurry' : ''}`} role="timer">Your turn · {turnLeft}s</div>}

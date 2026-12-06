@@ -292,3 +292,14 @@ body.crows-site { background: var(--wine-3, #16020b); }
 .pcard.crows-rc .cc-pts { left: 9%; bottom: 6%; translate: 0 0; }
 /* your own picture sits in front of your hand: taps go through it to the cards underneath */
 .crows-screen .seat-bottom, .crows-screen .seat-bottom * { pointer-events: none !important; }
+
+/* notifications: the "remind me?" offer and the settings switches */
+.crows-push-offer { margin-top: 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; padding: 14px 18px; border-radius: 16px;
+  background: rgba(0,0,40,.5); border: 2px solid rgba(255,211,106,.6); color: #fff; text-align: left; }
+.crows-push-bell { font-size: 40px; grid-row: span 2; }
+.crows-push-offer p { margin: 0; font-size: 15px; line-height: 1.35; color: #d6dcff; } .crows-push-offer p b { color: #fff; font-size: 17px; }
+.crows-push-btns { display: flex; gap: 10px; grid-column: 2; }
+.crows-notify-items { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 8px 6px 4px; }
+.crows-notify-item { display: flex; align-items: center; gap: 8px; font: 400 20px var(--display); letter-spacing: .5px; color: #e8ecff; cursor: pointer; }
+.crows-notify-item input { width: 22px; height: 22px; accent-color: #f5b82e; }
+.crows-notify-items .crows-small-note { grid-column: 1 / -1; }

@@ -15,6 +15,7 @@ import { CrowsAvatar } from './CrowsExtras';
 import { CROWS_BETS, crowsCity, prizeOf, suggestedCrowsBet } from './wallet';
 export type { LobbyTable };
 import { listTables, onlineAvailable, type LobbyTable } from './online';
+import { disablePush, enablePush, markPushAsked, setPushPrefs, shouldOfferPush, syncPush, usePush, type PushPrefs } from './push';
 
 const Art = ({ n, c = 'lobby-img' }: { n: string; c?: string }) => <img className={c} src={`/ui/lobby/${n}.webp`} alt="" aria-hidden="true" draggable={false} />;
 export const GAME_POINTS = [300, 400, 500];
@@ -367,7 +368,7 @@ function SpinModal({ onClose }: { onClose: () => void }) {
   const next = useCountdown(p.lastSpin + MEGA_MS);
   return (
     <MegaWheel ready={ready} nextIn={next} mult={1} onClose={onClose} tick={sfx.tick} jackpot={sfx.jackpot}
-      onWin={(win) => { profile.set((x) => ({ coins: x.coins + win, lastSpin: Date.now() })); sfx.coins(); vibrate(40); }} />
+      onWin={(win) => { profile.set((x) => ({ coins: x.coins + win, lastSpin: Date.now() })); sfx.coins(); vibrate(40); syncPush(); }} />
   );
 }
 
@@ -379,7 +380,11 @@ function GiftsModal({ onClose }: { onClose: () => void }) {
     if (!x.can) return;
     profile.set((q) => ({ coins: q.coins + x.reward, lastDaily: x.today, streak: x.next }));
     sfx.coins(); toast(`+${fmt(x.reward)} coins`, 'coins');
+    syncPush();
+    if (shouldOfferPush()) setOffer(true);
   };
+  const [offer, setOffer] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
     <Modal title="Daily gift" onClose={onClose} className="daily-modal">
       <p className="daily-lead">{d.can ? (d.current > 0 ? <>You're on a <b>{d.current}-day streak</b>. Collect today to keep it going!</> : <>Collect every day for a bigger gift each time.</>) : <>Come back tomorrow to keep your <b>{d.current}-day streak</b>.</>}</p>
@@ -398,6 +403,16 @@ function GiftsModal({ onClose }: { onClose: () => void }) {
         })}
       </ol>
       <Pill color="gold" disabled={!d.can} onClick={collect}>{d.can ? `Collect ${fmt(d.reward)}` : 'Collected today'}</Pill>
+      {offer && (
+        <div className="crows-push-offer" role="status">
+          <span className="crows-push-bell" aria-hidden="true">🔔</span>
+          <p><b>Want a reminder when tomorrow’s gift is ready?</b><br />We’ll send one notification — never at night.</p>
+          <div className="crows-push-btns">
+            <Pill color="green" disabled={busy} onClick={async () => { setBusy(true); try { await enablePush(); toast('Reminders are on 🔔'); setOffer(false); } catch (e) { toast((e as Error).message, 'error'); markPushAsked(); setOffer(false); } finally { setBusy(false); } }}>Remind me</Pill>
+            <Pill color="blue" onClick={() => { markPushAsked(); setOffer(false); }}>No thanks</Pill>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -442,6 +457,7 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       {row('Sound', p.settings.sound, 'sound')}
       {row('Vibration', p.settings.vibrate, 'vibrate')}
       {row('Bigger cards', !!p.settings.bigCards, 'bigCards')}
+      <NotifySettings />
       <div className="crows-set-btns">
         <Pill color="blue" onClick={() => onAction({ t: 'name' })}>Change name</Pill>
         <Pill color="purple" onClick={() => onAction({ t: 'picture' })}>Change picture</Pill>
@@ -451,6 +467,44 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       </div>
       <p className="crows-small-note">Crows Haven · free coins only, nothing to buy · your progress is saved on this device</p>
     </Modal>
+  );
+}
+
+/** Notifications: one main switch, then what to be told about. */
+function NotifySettings() {
+  const n = usePush();
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    if (busy) return;
+    sfx.click(); setBusy(true);
+    try {
+      if (n.on) { await disablePush(); toast('Notifications are off'); }
+      else { await enablePush(n.prefs); toast('Notifications are on 🔔'); }
+    } catch (e) { toast((e as Error).message, 'error'); }
+    finally { setBusy(false); }
+  };
+  const ITEMS: [keyof PushPrefs, string][] = [['gift', 'Daily gift ready'], ['spin', 'Free spin ready'], ['week', 'Weekly reward to claim'], ['table', 'Someone joins my table']];
+  if (n.support === 'none') return null;
+  return (
+    <div className="crows-notify">
+      <label className="crows-set-row"><span>Notifications</span>
+        <input type="checkbox" checked={n.on} disabled={busy} onChange={() => void flip()} aria-label="Notifications" />
+        <span className="ct-switch" aria-hidden="true"><i>{n.on ? 'ON' : 'OFF'}</i></span>
+      </label>
+      {n.support === 'install-first' && !n.on && <p className="crows-small-note">On iPhone and iPad, add Crows Haven to your Home Screen first (Share → Add to Home Screen), then turn this on there.</p>}
+      {n.support === 'blocked' && <p className="crows-small-note">Notifications are blocked for this site — allow them in your browser’s site settings.</p>}
+      {n.on && (
+        <div className="crows-notify-items">
+          {ITEMS.map(([k, label]) => (
+            <label key={k} className="crows-notify-item">
+              <input type="checkbox" checked={n.prefs[k]} onChange={() => { sfx.click(); void setPushPrefs({ ...n.prefs, [k]: !n.prefs[k] }).catch(() => {}); }} />
+              <span>{label}</span>
+            </label>
+          ))}
+          <p className="crows-small-note">Reminders wait until morning if they fall at night (10 pm – 8 am).</p>
+        </div>
+      )}
+    </div>
   );
 }
 

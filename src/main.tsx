@@ -21,7 +21,8 @@ void initLang().then(() => {
 // Offline support + installability (Windows / macOS / iPadOS / Android browsers)
 // (The Crows Haven site has no game server — VITE_OFFLINE=1 — but still installs and works offline, so it registers too.)
 if ('serviceWorker' in navigator && import.meta.env.PROD && (import.meta.env.VITE_OFFLINE !== '1' || import.meta.env.VITE_CROWS === '1') && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {}); // registered right away so app stores (PWABuilder) detect it
+  // Crows Haven's worker (crows-sw.js) is Spade Haven's sw.js plus notifications; Spade Haven still registers sw.js
+  navigator.serviceWorker.register(import.meta.env.VITE_CROWS === '1' ? './crows-sw.js' : './sw.js').catch(() => {}); // registered right away so app stores (PWABuilder) detect it
 }
 
 import { freshReload } from './lib/update';

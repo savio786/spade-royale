@@ -56,6 +56,16 @@ Crows Haven-only files:
   Kept on the Crows Haven game server (`crows-server` → `Board`, GET /board, POST /result). Each result is tied to the
   player's registered name and device secret, counted once, at most one every 45 s. Only games played for coins count.
   Weeks start Sunday 00:00 UTC. (The old Vercel `api/crows-rank.ts` + Upstash plan was dropped.)
+- `src/crows/cardFlight.ts` — card animations (owner request 2026-12-05): a played card flies into the middle from your hand
+  or the player's seat, and a won trick slides to the winner. Web Animations API on the separate translate/scale
+  properties, so nothing waits for it; works with the game turned sideways on upright phones; off with "reduce motion".
+- Notifications (owner request 2026-12-05): `src/crows/push.ts` (switches in Settings, "remind me?" after the daily gift),
+  `public/crows-sw.js` (Crows Haven's service worker = Spade Haven's `sw.js` + showing notifications; Spade Haven still
+  registers `sw.js`), `crows-server/src/webpush.ts` (standard Web Push, aes128gcm + VAPID, Web Crypto only) and the
+  server's `Push` object: daily gift ready, free spin ready, last week's reward to claim, someone joined your table / your
+  game is starting. The signing key is created inside `Push` and never leaves it (nothing to set up). Reminders are held
+  back from 22:00 to 08:00 the player's time. iPhone/iPad: only after "Add to Home Screen" (Apple's rule).
+  A player who loses connection while waiting at a table keeps the seat for 2 minutes (was 8 s), so the nudge can reach them.
 - `src/crows/CrowsExtras.tsx` — pictures. Players pick from 12 AI portraits, cartoon characters (drawn people + robot,
   alien, pirate…), animals, things and flowers, or their own photo. Computer players always use the 82 AI portraits
   (40 of Crows Haven's own + the 42 Spades ones from `public/brand/bots/`)
