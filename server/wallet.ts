@@ -105,8 +105,10 @@ const RULES: Record<string, Rule> = {
 };
 interface Meta { last: Record<string, number>; keys: string[] }
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
-/** A day name like 2026-11-15 is believable if it is yesterday, today or tomorrow somewhere on Earth. */
-const plausibleDay = (key: string) => [-26 * H, 0, 26 * H].some((d) => key.startsWith(dayOf(Date.now() + d)));
+/** A day name like 2026-11-15 is believable if it is yesterday, today or tomorrow somewhere on Earth.
+ *  (Steps of exactly 24 h: every local date is the UTC date minus one, the same, or plus one. 26 h steps skipped a day
+ *  for a few hours either side of UTC midnight, which refused the daily gift for players in the Americas each evening.) */
+const plausibleDay = (key: string) => [-24 * H, 0, 24 * H].some((d) => key.startsWith(dayOf(Date.now() + d)));
 /** Pays out free coins if the claim fits the rules. Returns the new balance, or a short reason it was refused. */
 export function earn(id: string, kind: string, amount: number, key: string): Promise<{ coins: number } | { error: string }> {
   return alone(id, async () => {
