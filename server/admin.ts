@@ -78,7 +78,8 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
   if (p === '/api/admin/find') {   // any player, guests included, by name or email
     const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
     if (q.length < 2) return json(res, 200, { rows: [] });
-    return json(res, 200, { rows: accounts.filter((a) => a.name.toLowerCase().includes(q) || (a.email ?? '').toLowerCase().includes(q)).slice(0, 30).map(row) });
+    // by name, by email, or by the start of the player's ID (what the server log shows, e.g. "wallet: refused daily 2000 for gmvoqo4u")
+    return json(res, 200, { rows: accounts.filter((a) => a.name.toLowerCase().includes(q) || (a.email ?? '').toLowerCase().includes(q) || (q.length >= 6 && a.id.toLowerCase().startsWith(q))).slice(0, 30).map(row) });
   }
   if (p === '/api/admin/wallet' && req.method === 'GET') {   // the server-side coins switch, and the biggest balances saved in accounts (what wallets will start from)
     const saved = accounts.map((a) => ({ id: a.id, name: a.name, kind: a.kind ?? 'guest', coins: Math.max(0, Math.floor(Number((a.profile as Record<string, unknown> | undefined)?.coins) || 0)) })).sort((x, y) => y.coins - x.coins);

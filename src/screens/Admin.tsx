@@ -202,7 +202,7 @@ export function AdminPage() {
             </>)}
 
             {tab === 'find' && (<>
-              <p>Search any player by name or email (guests too).</p>
+              <p>Search any player by name, email or the start of their ID (guests too).</p>
               {reasonBox}
               <form style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); void refresh('find', q); }}>
                 <input style={{ ...input, minWidth: 240 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email (2+ letters)" />
