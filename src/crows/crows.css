@@ -303,3 +303,9 @@ body.crows-site { background: var(--wine-3, #16020b); }
 .crows-notify-item { display: flex; align-items: center; gap: 8px; font: 400 20px var(--display); letter-spacing: .5px; color: #e8ecff; cursor: pointer; }
 .crows-notify-item input { width: 22px; height: 22px; accent-color: #f5b82e; }
 .crows-notify-items .crows-small-note { grid-column: 1 / -1; }
+
+/* crash recorder note in Settings */
+.crows-crash { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: rgba(120,0,20,.35); border: 2px solid rgba(255,120,140,.6); color: #fff; text-align: left; }
+.crows-crash b { font: 400 22px var(--display); letter-spacing: .5px; }
+.crows-crash p { margin: 4px 0; font-size: 13px; line-height: 1.35; color: #ffe1e6; }
+.crows-crash-trail, .crows-crash-ua { font-family: ui-monospace, Menlo, monospace; font-size: 11px !important; opacity: .85; word-break: break-word; }

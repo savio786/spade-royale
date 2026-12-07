@@ -66,6 +66,10 @@ Crows Haven-only files:
   game is starting. The signing key is created inside `Push` and never leaves it (nothing to set up). Reminders are held
   back from 22:00 to 08:00 the player's time. iPhone/iPad: only after "Add to Home Screen" (Apple's rule).
   A player who loses connection while waiting at a table keeps the seat for 2 minutes (was 8 s), so the nudge can reach them.
+- `src/crows/diag.ts` — crash recorder (2026-12-06, for the iPhone "A problem repeatedly occurred" crash): keeps the last notes
+  of what was on screen (screen, phase, hand, element / picture / animation counts, minutes playing) — nothing personal.
+  If the game didn't close normally, the next visit shows them in Settings and sends them to the server
+  (POST /diag; newest 200 at GET /diag on the Crows server).
 - `src/crows/CrowsExtras.tsx` — pictures. Players pick from 12 AI portraits, cartoon characters (drawn people + robot,
   alien, pirate…), animals, things and flowers, or their own photo. Computer players always use the 82 AI portraits
   (40 of Crows Haven's own + the 42 Spades ones from `public/brand/bots/`)

@@ -83,6 +83,12 @@ export default {
         return json(await lobby().createPrivate(normTarget(b.target), normBet(b.bet)));
       }
       if (url.pathname === '/lobby') return json(await lobby().counts());
+      if (url.pathname === '/diag' && req.method === 'POST') {
+        const text = (await req.text()).slice(0, 12000);
+        if (!(await lobby().allowNew('diag:' + clientIp(req)))) return json({ ok: false }, 429);
+        return json(await lobby().addDiag(text));
+      }
+      if (url.pathname === '/diag') return json(await lobby().diag());
       if (url.pathname === '/tables') return json(await lobby().list());
       if (url.pathname === '/create' && req.method === 'POST') {
         const b = await req.json().catch(() => ({})) as { target?: number; bet?: number };
@@ -189,6 +195,17 @@ export class Lobby extends DurableObject<Env> {
   async byCode(code: string): Promise<string | null> {
     return Object.values(this.tables).find((x) => x.code === code)?.id ?? null;
   }
+  /** Crash reports from players' devices (no names or ids: screen, phase, counts, device) — the newest 200. */
+  async addDiag(text: string) {
+    let r: unknown;
+    try { r = JSON.parse(text); } catch { return { ok: false }; }
+    const list = (await this.ctx.storage.get<unknown[]>('diag')) ?? [];
+    list.unshift({ got: new Date().toISOString(), ...(r as object) });
+    await this.ctx.storage.put('diag', list.slice(0, 200));
+    return { ok: true };
+  }
+  async diag() { return (await this.ctx.storage.get<unknown[]>('diag')) ?? []; }
+
   /** The online lobby: people waiting at public tables (by game points and bet) and how many games are being played. */
   async counts(): Promise<{ waiting: Record<string, number>; playing: number }> {
     const now = Date.now();

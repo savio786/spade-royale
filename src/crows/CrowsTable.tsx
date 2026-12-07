@@ -4,6 +4,7 @@
 // Spades' Table.tsx is not used or changed.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useCardFlight } from './cardFlight';
+import { diagState } from './diag';
 import './crows.css';
 import {
   applyAction, createGame, startRound, legalCards, viewFor, sameCard, sideOf, partnerOf, minNextBid, canAskRedeal, sortHand,
@@ -194,6 +195,7 @@ function TableUI({ src }: { src: Source }) {
   const [trump, setTrump] = useState<Colour | null>(null);
   const rel = (seat: number) => POS[(seat - ME + 4) % 4];
   // cards fly into the middle from your hand or the player's seat, and the won trick slides to the winner
+  useEffect(() => { diagState({ screen: 'table', phase: st.phase, round: st.round, cards: st.hand.length, trick: st.trick.length, online: !!online }); });
   const flight = useCardFlight(st.trick, st.round, st.phase === 'trickEnd' ? st.lastTrickWinner : null, (seat) => rel(seat));
   const myTurn = st.turn === ME && st.phase !== 'waiting';
   const legal = useMemo(() => legalCards(g, ME), [g, ME]);

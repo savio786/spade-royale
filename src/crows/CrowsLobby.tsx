@@ -15,6 +15,7 @@ import { CrowsAvatar } from './CrowsExtras';
 import { CROWS_BETS, crowsCity, prizeOf, suggestedCrowsBet } from './wallet';
 export type { LobbyTable };
 import { listTables, onlineAvailable, type LobbyTable } from './online';
+import { clearLastCrash, diagState, lastCrash } from './diag';
 import { disablePush, enablePush, markPushAsked, setPushPrefs, shouldOfferPush, syncPush, usePush, type PushPrefs } from './push';
 
 const Art = ({ n, c = 'lobby-img' }: { n: string; c?: string }) => <img className={c} src={`/ui/lobby/${n}.webp`} alt="" aria-hidden="true" draggable={false} />;
@@ -94,6 +95,7 @@ type ModalKey = null | 'play' | 'spin' | 'gifts' | 'bonus' | 'me' | 'settings';
 
 export function CrowsLobby({ onAction, installed, target, setTarget }: { onAction: (a: LobbyAction) => void; installed: boolean; target: number; setTarget: (v: number) => void }) {
   const p = useProfile();
+  useEffect(() => { diagState({ screen: 'lobby', phase: undefined, round: undefined, cards: undefined, trick: undefined }); }, []);
   const [modal, setModal] = useState<ModalKey>(null);
   const [slide, setSlide] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -251,6 +253,7 @@ export function PlayModal({ target, setTarget, onClose, onPlay, create }: { targ
 const ANY = 0;
 export function CrowsOnlineLobby({ onBack, onJoin, onCreate }: { onBack: () => void; onJoin: (t: LobbyTable) => void; onCreate: () => void }) {
   const p = useProfile();
+  useEffect(() => { diagState({ screen: 'online-lobby' }); }, []);
   const [pts, setPts] = useState(ANY);
   const [live, setLive] = useState<LobbyTable[] | null | undefined>(undefined);
   useEffect(() => {
@@ -458,6 +461,7 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       {row('Vibration', p.settings.vibrate, 'vibrate')}
       {row('Bigger cards', !!p.settings.bigCards, 'bigCards')}
       <NotifySettings />
+      <CrashNote />
       <div className="crows-set-btns">
         <Pill color="blue" onClick={() => onAction({ t: 'name' })}>Change name</Pill>
         <Pill color="purple" onClick={() => onAction({ t: 'picture' })}>Change picture</Pill>
@@ -467,6 +471,23 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       </div>
       <p className="crows-small-note">Crows Haven · free coins only, nothing to buy · your progress is saved on this device</p>
     </Modal>
+  );
+}
+
+/** If the game closed unexpectedly last time: what it was doing (for a screenshot to the developer). */
+function CrashNote() {
+  const [c, setC] = useState(lastCrash);
+  if (!c) return null;
+  const last = c.notes[c.notes.length - 1];
+  const when = new Date(c.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return (
+    <div className="crows-crash">
+      <b>The game closed unexpectedly {when}</b>
+      <p>{c.background ? 'It was in the background. ' : ''}Screen: {last.screen}{last.phase ? ` · ${last.phase}` : ''}{last.round ? ` · hand ${last.round}` : ''} · playing {Math.round(last.up / 60)} min · {last.nodes} items · {last.anims} animations · {last.imgs} pictures{last.online ? ' · online' : ''}</p>
+      <p className="crows-crash-trail">{c.notes.slice(-8).map((n) => `${n.screen}${n.phase ? '/' + n.phase : ''}${n.round ? ' h' + n.round : ''} ${n.nodes}·${n.anims}`).join('  →  ')}</p>
+      <p className="crows-crash-ua">{c.ua.replace(/Mozilla\/5.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) /g, '')} · {c.screen} @{c.dpr}x{c.standalone ? ' · Home Screen app' : ''}</p>
+      <button className="crows-link" onClick={() => { clearLastCrash(); setC(null); }}>Hide this</button>
+    </div>
   );
 }
 
