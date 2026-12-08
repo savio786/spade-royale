@@ -338,14 +338,12 @@ export function botSkillAt(g: GameState, seat: number): BotSkill {
   return g.settings.mode === 'partners' && partner && !partner.bot && table === 'medium' ? 'high' : table;
 }
 
-/** High plays the full strategy. Medium only misjudges some bids; its card play is the same as high. */
+/** High plays the full strategy. Medium plays exactly like high. */
 export function skilledBid(g: GameState, seat: number, skill: BotSkill): number {
   const best = botBid(g, seat);
   if (skill === 'high') return best;
   if (skill === 'expert') return expertBid(g, seat, best);
-  if (best === 0) return Math.random() < 0.35 ? 1 : 0;               // sometimes too timid to go nil
-  if (Math.random() < 0.3) return Math.max(1, Math.min(13, best + (Math.random() < 0.5 ? -1 : 1)));
-  return best;
+  return best;   // medium used to misjudge 30% of bids by one and skip some Nils; players saw bots miss their bid, so every level below expert bids the same
 }
 /** Is any seat playing for a Nil that is still alive? Computer players never play loosely then. */
 function nilAlive(g: GameState, _seat: number): boolean {
