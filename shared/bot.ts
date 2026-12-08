@@ -338,7 +338,7 @@ export function botSkillAt(g: GameState, seat: number): BotSkill {
   return g.settings.mode === 'partners' && partner && !partner.bot && table === 'medium' ? 'high' : table;
 }
 
-/** High plays the full strategy. Medium misjudges some bids and makes occasional loose plays. */
+/** High plays the full strategy. Medium only misjudges some bids; its card play is the same as high. */
 export function skilledBid(g: GameState, seat: number, skill: BotSkill): number {
   const best = botBid(g, seat);
   if (skill === 'high') return best;
@@ -354,9 +354,7 @@ function nilAlive(g: GameState, _seat: number): boolean {
 export function skilledPlay(g: GameState, seat: number, skill: BotSkill): Card {
   if (nilAlive(g, seat)) return skill === 'expert' ? expertPlay(g, seat) : botPlay(g, seat);
   if (skill === 'expert') return expertPlay(g, seat);
-  if (skill === 'high' || Math.random() >= 0.22) return botPlay(g, seat);
-  const legal = legalCards(g, seat);
-  return legal[Math.floor(Math.random() * legal.length)];
+  return botPlay(g, seat);   // medium used to throw in a random card 22% of the time: players saw bots skip their aces and fail to trump in, so every level now plays its cards properly (medium still misjudges some bids)
 }
 
 // ---------------- Expert play (bets of 50,000 and up) ----------------
