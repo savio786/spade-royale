@@ -606,9 +606,9 @@ function TrickCards({ st, rel }: { st: PublicState; rel: (seat: number) => strin
       const d = local()(from.x - to.x, from.y - to.y);
       const tilt = pos === 'left' ? -24 : pos === 'right' ? 24 : pos === 'top' ? 12 : 0;
       el.animate([
-        { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? 1 : 0.5})`, boxShadow: '0 4px 8px rgba(0,0,0,.3)' },
-        { offset: 0.7, boxShadow: '0 22px 34px rgba(0,0,0,.45)' },
-        { transform: end.t, boxShadow: '0 6px 14px rgba(0,0,0,.35)' },
+        // transform only: animating a shadow repaints every frame, which made cards stutter on iPhones
+        { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? 1 : 0.5})` },
+        { transform: end.t },
       ], { duration: mine ? 520 : 680, easing: 'cubic-bezier(.25,.8,.3,1)' });
       if (mine) playedFrom.at = 0;
     });

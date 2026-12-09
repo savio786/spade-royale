@@ -547,11 +547,11 @@ button.mode-card:hover { transform: translateY(-6px) scale(1.02); }
 .pcard.small .pc-corner.br { display: none; } .pcard.small .pc-back-mark { display: none; }
 
 .hand { position: absolute; left: 260px; right: 160px; bottom: 4px; height: 170px; align-items: flex-end; display: flex; justify-content: center; z-index: 10; padding: 0 10px; }
-.hcard { --w: 116px; margin-left: min(6px, calc((100% - var(--n) * 116px) / (var(--n) - 1))); transition: transform .14s, filter .14s; }
+.hcard { --w: 116px; margin-left: min(6px, calc((100% - var(--n) * 116px) / (var(--n) - 1))); transition: transform .14s; }
 .hcard:first-child { margin-left: 0; }
 .hcard.legal { cursor: pointer; transform: translateY(-14px); box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(255,200,61,.8); }
 @media (hover: hover) { .hcard.legal:hover { transform: translateY(-30px); } }
-.hcard.dim { filter: brightness(.55); }
+.hcard.dim::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(0,0,0,.45); pointer-events: none; }
 
 /* bidding */
 .bid-panel { position: absolute; left: 50%; bottom: 186px; translate: -50% 0; z-index: 12; padding: 14px 18px 18px; border-radius: 22px; background: linear-gradient(180deg, #2236b8, #0b114e); border: 3px solid #9aa6ff; box-shadow: 0 0 0 4px rgba(0,0,0,.4), 0 0 30px rgba(130,110,255,.6); animation: pop .22s; text-align: center; }
@@ -1057,10 +1057,10 @@ button.mode-card:hover { transform: translateY(-6px) scale(1.02); }
 .hand { display: none; }
 .fan { position: absolute; left: 50%; bottom: -62px; width: 0; height: 0; z-index: 10; }
 .fan .hcard { --w: 140px; position: absolute; left: 0; bottom: 0; margin: 0; transform-origin: 50% 140%;
-  translate: calc(var(--x) - 50%) var(--y); rotate: var(--r); transition: transform .15s, translate .22s ease-out, rotate .22s ease-out, filter .15s, box-shadow .15s; box-shadow: -3px 0 8px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.25); }
+  translate: calc(var(--x) - 50%) var(--y); rotate: var(--r); transition: transform .15s, translate .22s ease-out, rotate .22s ease-out; box-shadow: -3px 0 8px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.25); }
 .fan .hcard.legal { transform: translateY(-26px); box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(255,200,61,.85); }
 @media (hover: hover) { .fan .hcard.legal:hover { transform: translateY(-44px); } }
-.fan .hcard.dim { filter: brightness(.6); }
+.fan .hcard.dim::after { background: rgba(0,0,0,.4); }
 .fan .pcard.back { border-width: 5px; }
 @keyframes dealIn { from { translate: calc(var(--x, 0px) - 50%) -520px; rotate: 0deg; opacity: 0; } }
 
@@ -1174,7 +1174,7 @@ button.mode-card:hover { transform: translateY(-6px) scale(1.02); }
 .fan .hcard { --w: 132px; cursor: pointer; }
 .fan .hcard.legal { transform: translateY(-34px); }
 @media (hover: hover) { .fan .hcard.legal:hover { transform: translateY(-50px); } }
-.fan .hcard.dim { filter: brightness(.62) saturate(.8); cursor: not-allowed; }
+.fan .hcard.dim { cursor: not-allowed; } .fan .hcard.dim::after { background: rgba(10,8,30,.4); }
 /* during play your picture moves to the bottom-left so it never covers your cards */
 .seat-bottom.in-play { left: -44px; translate: 0 0; bottom: -150px; }
 .seat-bottom.in-play .seat-pill { left: 50%; top: auto; bottom: calc(100% + 6px); translate: -50% 0; padding: 0 16px; min-width: 96px; height: 52px; font-size: 34px; }
