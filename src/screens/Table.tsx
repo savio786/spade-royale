@@ -203,7 +203,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
     if (!lone.some((l) => sameCard(l, c))) return;
     const t = setTimeout(() => {
       setSent(c.s + c.r); vibrate(10);
-      const h = document.querySelector(`.fan [data-card="${c.s}${c.r}"]`); if (h) Object.assign(playedFrom, screenCenter(h), { at: Date.now() });
+      const h = document.querySelector(`.fan [data-card="${c.s}${c.r}"]`); if (h) Object.assign(playedFrom, screenCenter(h), { at: Date.now(), w: (h as HTMLElement).offsetWidth });
       ctl.act({ type: 'play', seat: st.mySeat, card: c });
     }, 900);
     return () => clearTimeout(t);
@@ -356,7 +356,9 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
         const hidden = st.phase === 'bidding' && st.hand.length === 0 && st.handCounts[me] > 0;
         const cards: (Card | null)[] = hidden ? Array(st.handCounts[me]).fill(null) : st.hand;
         const n = cards.length;
-        const gap = Math.min(74, 860 / Math.max(1, n));
+        // phones: spread the hand wider so each card's visible slice is at least a fingertip wide (about 44 px on screen)
+        const phone = Math.min(window.innerWidth, window.innerHeight) <= 520;
+        const gap = phone ? Math.min(80, 1040 / Math.max(1, n)) : Math.min(74, 860 / Math.max(1, n));
         return (
           <div className={`fan ${hidden ? 'hidden' : ''}`}>
             {cards.map((c, i) => {
@@ -367,7 +369,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
               return <CardView key={`${st.round}-${c.s}${c.r}`} card={c} style={pos} dataCard={`${c.s}${c.r}`} className={`hcard deal ${ok ? 'legal' : ''} ${myTurn && st.phase === 'playing' && !ok ? 'dim' : ''} ${sent === c.s + c.r ? 'sent' : ''}`}
                 onClick={() => {
                   if (sent) return;
-                  if (ok) { setSent(c.s + c.r); vibrate(10); { const h = document.querySelector(`.fan [data-card="${c.s}${c.r}"]`); if (h) Object.assign(playedFrom, screenCenter(h), { at: Date.now() }); } ctl.act({ type: 'play', seat: me, card: c }); return; }
+                  if (ok) { setSent(c.s + c.r); vibrate(10); { const h = document.querySelector(`.fan [data-card="${c.s}${c.r}"]`); if (h) Object.assign(playedFrom, screenCenter(h), { at: Date.now(), w: (h as HTMLElement).offsetWidth }); } ctl.act({ type: 'play', seat: me, card: c }); return; }
                   // explain why this card can't be played right now
                   if (st.phase !== 'playing') return;
                   if (!myTurn) return toast(tr('Wait for your turn — {n} is playing', { n: st.seats[st.turn]?.name ?? tr('another player') }));
@@ -561,7 +563,7 @@ const fmtClock = (ms: number) => { const t = Math.ceil(ms / 1000); return `${Mat
 
 // ---------------- Cards in the middle of the table ----------------
 /** Where on screen the hand card you just tapped was, so your card flies from exactly there. */
-const playedFrom: { x: number; y: number; at: number } = { x: 0, y: 0, at: 0 };
+const playedFrom: { x: number; y: number; at: number; w: number } = { x: 0, y: 0, at: 0, w: 0 };
 const screenCenter = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 const seatEl = (pos: string) => document.querySelector<HTMLElement>(`.seat-${pos} .seat-av`);
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -604,10 +606,12 @@ function TrickCards({ st, rel }: { st: PublicState; rel: (seat: number) => strin
       if (!from) return;
       const to = screenCenter(el), end = translationOf(el);
       const d = local()(from.x - to.x, from.y - to.y);
+      // your own card leaves your hand at the hand card's size and settles to the (smaller, on phones) size of a card on the table
+      const handScale = mine && playedFrom.w && el.offsetWidth ? playedFrom.w / el.offsetWidth : 1;
       const tilt = pos === 'left' ? -24 : pos === 'right' ? 24 : pos === 'top' ? 12 : 0;
       el.animate([
         // transform only: animating a shadow repaints every frame, which made cards stutter on iPhones
-        { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? 1 : 0.5})` },
+        { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? handScale : 0.5})` },
         { transform: end.t },
       ], { duration: mine ? 520 : 680, easing: 'cubic-bezier(.25,.8,.3,1)' });
       if (mine) playedFrom.at = 0;
