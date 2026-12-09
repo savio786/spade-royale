@@ -358,12 +358,12 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
         const n = cards.length;
         // phones: spread the hand wider so each card's visible slice is at least a fingertip wide (about 44 px on screen)
         const phone = Math.min(window.innerWidth, window.innerHeight) <= 520;
-        const gap = phone ? Math.min(80, 1040 / Math.max(1, n)) : Math.min(74, 860 / Math.max(1, n));
+        const gap = phone ? Math.min(84, 1090 / Math.max(1, n)) : Math.min(74, 860 / Math.max(1, n));
         return (
           <div className={`fan ${hidden ? 'hidden' : ''}`}>
             {cards.map((c, i) => {
               const off = i - (n - 1) / 2;
-              const pos = { ['--x' as string]: `${off * gap}px`, ['--y' as string]: `${off * off * 1.2}px`, ['--r' as string]: `${off * 2.2}deg`, ['--i' as string]: i, zIndex: i } as React.CSSProperties;
+              const pos = { ['--x' as string]: `${off * gap}px`, ['--y' as string]: `${off * off * 1.2}px`, ['--r' as string]: `${off * (phone ? 1.6 : 2.2)}deg`, ['--i' as string]: i, zIndex: i } as React.CSSProperties;
               if (!c) return <CardView key={`${st.round}-b${i}`} back className="hcard deal" style={pos} />;
               const ok = myTurn && st.phase === 'playing' && legal.some((l) => sameCard(l, c));
               return <CardView key={`${st.round}-${c.s}${c.r}`} card={c} style={pos} dataCard={`${c.s}${c.r}`} className={`hcard deal ${ok ? 'legal' : ''} ${myTurn && st.phase === 'playing' && !ok ? 'dim' : ''} ${sent === c.s + c.r ? 'sent' : ''}`}

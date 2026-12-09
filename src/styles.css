@@ -2514,10 +2514,13 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 /* ================= Phones: big, easy-to-tap bid buttons ================= */
 /* The bid box is no longer shrunk to 78% while bidding (that made the buttons about 34 px on an iPhone); it sits a little higher and the hand a little lower so nothing covers the card corners. */
 @media (max-height: 520px), (max-width: 520px) {
-  .table-screen:has(.bid-dlg) .bid-dlg { scale: 1; top: 92px; }
-  .table-screen:has(.bid-dlg) .fan { bottom: 14px; }
+  .table-screen:has(.bid-dlg) .bid-dlg { scale: 1; }
   /* cards in your hand are bigger than the cards played on the table, so they are easy to tap and the middle of the table stays clear */
-  .table-screen .fan .hcard { --w: 176px; }
-  .table-screen .fan { bottom: 46px; }
-  .table-screen .tcard { --card-w: 124px; }
+  .table-screen .fan .hcard { --w: 196px; }
+  .table-screen .fan { bottom: 28px; }
+  .table-screen:has(.bid-dlg) .fan { bottom: -14px; }
+  .table-screen .tcard { --card-w: 112px; }
+  .table-screen:has(.bid-dlg) .bid-dlg { top: 84px; }
+  .table-screen .bid-dlg .bd-grid { gap: 14px 12px; }
+  .table-screen .bid-dlg .bd-tile { height: 92px; }
 }
