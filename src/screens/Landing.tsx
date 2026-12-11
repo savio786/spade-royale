@@ -6,7 +6,7 @@ import { fmt } from '../lib/profile';
 import { BoardRow, fetchBoard } from '../lib/api';
 
 const STORE_LINKS = {
-  play: (import.meta.env.VITE_PLAY_STORE_URL as string) || '#download',
+  play: (import.meta.env.VITE_PLAY_STORE_URL as string) || 'https://play.google.com/store/apps/details?id=com.spadehaven.app',
   apple: (import.meta.env.VITE_APP_STORE_URL as string) || '#download',
   microsoft: (import.meta.env.VITE_MS_STORE_URL as string) || 'https://apps.microsoft.com/detail/9P7SG2MGTNQN',
 };
