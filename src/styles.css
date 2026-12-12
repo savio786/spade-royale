@@ -2528,3 +2528,8 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
   .table-screen .bid-dlg .bd-grid { gap: 14px 12px; }
   .table-screen .bid-dlg .bd-tile { height: 92px; }
 }
+
+/* Temporary Google Play promo on the sign-in screen */
+.login-play { margin-top: 10px; padding: 10px 22px 10px 16px; border-radius: 14px; }
+.login-play span { font-size: 24px; }
+.login-play small { font-size: 13px; }

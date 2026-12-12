@@ -77,6 +77,12 @@ export function Login({ resetToken }: { resetToken?: string }) {
           {busy ? 'One moment…' : returningName ? `Continue as ${returningName}` : 'Continue as guest'}
         </button>
         <button className="restore-link" onClick={() => { sfx.click(); setErr(null); setStep('restore'); }}>{tr("Have a guest code? Continue on this device")}</button>
+        {/* Temporary promo: remove this line when the Android launch buzz is over. Not shown inside the app itself. */}
+        {!googleBlocked() && (
+          <a className="store-badge login-play" href="https://play.google.com/store/apps/details?id=com.spadehaven.app" target="_blank" rel="noopener noreferrer">
+            <Icon name="android" size={30} /><span><small>Now on Android</small>Get it on Google Play</span>
+          </a>
+        )}
       </div>
 
       {step === 'guest-new' && (
