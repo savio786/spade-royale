@@ -77,7 +77,7 @@ export async function mountGoogleButton(el: HTMLElement, clientId: string, onDon
     try { const adopt = adoptGuest(); const a = await post('/api/auth/google', { credential: r.credential, adopt }); adopt ? applyAccount(a) : enter(a); onDone(null); }
     catch (e) { onDone((e as Error).message); }
   } });
-  g.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', width: 250 });
+  g.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', width: 220 });
 }
 
 type FBT = { init(o: object): void; login(cb: (r: { authResponse?: { accessToken: string } }) => void, o: object): void };
