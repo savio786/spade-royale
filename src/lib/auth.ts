@@ -1,7 +1,12 @@
 // Sign in / create account with email + password, Google or Facebook.
+import { Capacitor } from '@capacitor/core';
 import { serverOrigin } from './config';
 import { profile } from './profile';
 import { applyAccount, type Account } from './guest';
+
+/** Google does not allow its sign-in button inside an Android/iOS app's web view, so the app doesn't show one
+ *  (players there use email or guest). The website shows it as soon as the server has a GOOGLE_CLIENT_ID. */
+export const googleBlocked = () => Capacitor.isNativePlatform();
 
 export interface AuthConfig { google: string | null; facebook: string | null; resetMail?: boolean; facebookPublic?: boolean }
 

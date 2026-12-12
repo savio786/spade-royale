@@ -1,6 +1,6 @@
 import { t as tr } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { emailSignIn, emailSignUp, facebookSignIn, forgotPassword, loadAuthConfig, mountGoogleButton, resetPassword, showFacebook, type AuthConfig } from '../lib/auth';
+import { emailSignIn, emailSignUp, facebookSignIn, forgotPassword, googleBlocked, loadAuthConfig, mountGoogleButton, resetPassword, showFacebook, type AuthConfig } from '../lib/auth';
 import { AVATAR_KEYS, AvatarPicker, Icon, Logo, Modal, Pill } from '../components/ui';
 import { profile } from '../lib/profile';
 import { sfx } from '../lib/sound';
@@ -22,7 +22,7 @@ export function Login({ resetToken }: { resetToken?: string }) {
   const googleRef = useRef<HTMLDivElement>(null);
   useEffect(() => { void loadAuthConfig().then(setCfg); }, []);
   useEffect(() => {
-    if (cfg.google && googleRef.current) void mountGoogleButton(googleRef.current, cfg.google, (e) => { if (e) setErr(e); else sfx.coins(); }).catch(() => {});
+    if (cfg.google && !googleBlocked() && googleRef.current) void mountGoogleButton(googleRef.current, cfg.google, (e) => { if (e) setErr(e); else sfx.coins(); }).catch(() => {});
   }, [cfg.google]);
   const fb = async () => {
     sfx.click();
@@ -59,7 +59,7 @@ export function Login({ resetToken }: { resetToken?: string }) {
               <span className="social-ico">f</span><span>{tr("Sign in with Facebook")}</span>
             </button>
           )}
-          {cfg.google ? <div className="google-slot" ref={googleRef} /> : (
+          {googleBlocked() ? null : cfg.google ? <div className="google-slot" ref={googleRef} /> : (
             <button className="social gp" onClick={() => { sfx.click(); setErr('Google sign-in is coming soon — sign in with email for now.'); }}>
               <span className="social-ico"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6" fill="#fff" /><path d="M7 10v4M5 12h4" stroke="#1a7f37" strokeWidth="2" strokeLinecap="round" /><circle cx="16" cy="11" r="1.2" fill="#1a7f37" /><circle cx="18" cy="13" r="1.2" fill="#1a7f37" /></svg></span>
               <span>{tr("Google Play Games")}</span>

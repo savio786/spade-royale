@@ -9,7 +9,7 @@ import { Avatar, AVATAR_KEYS, AvatarPicker, Coin, Icon, Modal, Pill } from '../c
 import { earnCoins, claimMission, claimableMissions, unmutePlayer, missionsToday, BET_STEPS, cityForBet, DAILY_REWARDS, dailyState, fmt, levelFromXp, MAX_STEPS, MIN_STEPS, profile, rewardForRank, short, useProfile, weekEndsAt, xpForLevel } from '../lib/profile';
 import { Board, BoardRow, fetchBoard } from '../lib/api';
 import { buy, CHAT_PASS_FOR_SALE, chatPassLabel, isTestMode, nativeStoreOff, paymentsReady, store } from '../lib/payments';
-import { facebookSignIn, loadAuthConfig, mountGoogleButton, showFacebook, type AuthConfig } from '../lib/auth';
+import { facebookSignIn, googleBlocked, loadAuthConfig, mountGoogleButton, showFacebook, type AuthConfig } from '../lib/auth';
 import { EmailModal } from './Login';
 import { PRODUCTS, priceLabel } from '../../shared/products';
 import { activeTheme, THEMES, themeVars, unlockLevel } from '../lib/themes';
@@ -616,7 +616,7 @@ export function SettingsModal({ onClose, installPrompt }: { onClose: () => void;
   useEffect(() => { void loadAuthConfig().then(setCfg); }, []);
   const signedIn = !!p.provider && p.provider !== 'guest' && !!p.guestKey;
   useEffect(() => {
-    if (!signedIn && cfg.google && googleRef.current) void mountGoogleButton(googleRef.current, cfg.google, (e) => { if (e) toast(e, 'error'); else { sfx.coins(); toast('Signed in with Google'); } }).catch(() => {});
+    if (!signedIn && cfg.google && !googleBlocked() && googleRef.current) void mountGoogleButton(googleRef.current, cfg.google, (e) => { if (e) toast(e, 'error'); else { sfx.coins(); toast('Signed in with Google'); } }).catch(() => {});
   }, [cfg.google, signedIn]);
   const set = (k: 'sound' | 'music' | 'vibrate' | 'calm' | 'fourColor' | 'bigCards') => profile.set((x) => ({ settings: { ...x.settings, [k]: k === 'music' ? x.settings.music === false : k === 'calm' ? x.settings.calm === false : !x.settings[k] } }));
   const fb = async () => {
@@ -653,7 +653,7 @@ export function SettingsModal({ onClose, installPrompt }: { onClose: () => void;
             </div>
             <div className="st-social">
               {showFacebook(cfg) && <button className="social fb" onClick={fb} disabled={busy}><span className="social-ico">f</span><span>{tr("Sign in with Facebook")}</span></button>}
-              {cfg.google
+              {googleBlocked() ? null : cfg.google
                 ? <div className="google-slot" ref={googleRef} />
                 : <button className="social gp" onClick={() => { sfx.click(); toast('Google sign-in is coming soon — use email for now'); }}><span className="social-ico"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6" fill="#fff" /><path d="M7 10v4M5 12h4" stroke="#1a7f37" strokeWidth="2" strokeLinecap="round" /><circle cx="16" cy="11" r="1.2" fill="#1a7f37" /><circle cx="18" cy="13" r="1.2" fill="#1a7f37" /></svg></span><span>{tr("Google Play Games")}</span></button>}
               <button className="social em" onClick={() => { sfx.click(); setEmailOpen(true); }}><span className="social-ico"><Icon name="chat" size={22} /></span><span>{tr("Email — sign in or register")}</span></button>
