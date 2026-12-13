@@ -55,7 +55,9 @@ export function Landing({ onPlay, installPrompt }: { onPlay: () => void; install
           </div>
           <div className="store-row">
             <a className="store-badge" href={STORE_LINKS.play}><Icon name="android" size={26} /><span><small>GET IT ON</small>Google Play</span></a>
-            {import.meta.env.VITE_APP_STORE_URL && <a className="store-badge" href={STORE_LINKS.apple}><Icon name="apple" size={26} /><span><small>Download on the</small>App Store</span></a>}
+            {import.meta.env.VITE_APP_STORE_URL
+              ? <a className="store-badge" href={STORE_LINKS.apple}><Icon name="apple" size={26} /><span><small>Download on the</small>App Store</span></a>
+              : <a className="store-badge" href="/install"><Icon name="apple" size={26} /><span><small>iPhone &amp; iPad: Safari → Share →</small>Add to Home Screen</span></a>}
             <a className="store-badge" href={STORE_LINKS.microsoft} target="_blank" rel="noopener noreferrer"><Icon name="windows" size={26} /><span><small>Get it from</small>Microsoft Store</span></a>
           </div>
           <p className="hero-fine">Free to play with virtual coins · 50,000 coins to start · <a href="/install" style={{ color: 'inherit' }}>Install on your phone</a></p>
