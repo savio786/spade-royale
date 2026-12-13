@@ -399,12 +399,26 @@ function rollout(g0: GameState, seat: number): number {
   return r.delta[me] - others.reduce((a, b) => a + b, 0) / others.length;
 }
 
+/** Deal the hidden cards to the other players at random, but never a card of a suit a player has already shown they are out of (unless nothing else is possible). */
+function dealRespectingVoids(g: GameState, deck: Card[], others: number[], sizes: number[]): Card[][] {
+  const cap = sizes.slice(), out: Card[][] = others.map(() => []);
+  for (const c of deck) {
+    let idx = others.map((_, i) => i).filter((i) => cap[i] > 0 && !g.voids?.[others[i] + c.s]);
+    if (!idx.length) idx = others.map((_, i) => i).filter((i) => cap[i] > 0);
+    const tot = idx.reduce((a, i) => a + cap[i], 0);
+    let r = Math.random() * tot, pick = idx[0];
+    for (const i of idx) { r -= cap[i]; if (r <= 0) { pick = i; break; } }
+    out[pick].push(c); cap[pick]--;
+  }
+  return out;
+}
+
 /**
  * Expert play: for each legal card, deal the cards nobody has shown to the other players at random many times, play the rest of
  * the round out with standard play, and pick the card with the best average result.
  */
-/** Expert tuning (exported so a simulation can try other values). leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
-export const EXPERT_TUNE = { leadAces: true };
+/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; voids: respect suits a player has shown they are out of when guessing; leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
+export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true };
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
@@ -416,14 +430,14 @@ export function expertPlay(g: GameState, seat: number): Card {
   const others = [0, 1, 2, 3].filter((x) => x !== seat);
   const sizes = others.map((x) => g.hands[x].length);
   if (unseen.length !== sizes.reduce((a, b) => a + b, 0)) return botPlay(g, seat);
-  const SAMPLES = 28;
+  const SAMPLES = EXPERT_TUNE.samples;
   const score = new Map<string, number>(legal.map((c) => [c.s + c.r, 0]));
   for (let k = 0; k < SAMPLES; k++) {
     const deck = unseen.slice();
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
     const hands = g.hands.map((h) => h.slice());
-    let o = 0;
-    others.forEach((x, idx) => { hands[x] = deck.slice(o, o + sizes[idx]); o += sizes[idx]; });
+    if (EXPERT_TUNE.voids) { const dealt = dealRespectingVoids(g, deck, others, sizes); others.forEach((x, idx) => { hands[x] = dealt[idx]; }); }
+    else { let o = 0; others.forEach((x, idx) => { hands[x] = deck.slice(o, o + sizes[idx]); o += sizes[idx]; }); }
     for (const c of legal) {
       const sim: GameState = { ...g, hands };
       const after = applyAction(sim, { type: 'play', seat, card: c });
