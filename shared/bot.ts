@@ -420,8 +420,8 @@ function dealRespectingVoids(g: GameState, deck: Card[], others: number[], sizes
  * Expert play: for each legal card, deal the cards nobody has shown to the other players at random many times, play the rest of
  * the round out with standard play, and pick the card with the best average result.
  */
-/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; nilDump: when my Nil partner is already beaten in the trick and I cannot win it either, play my cheapest card (not a high one); aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
-export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true, lowWhenLosing: true, aceFollow: true, nilDump: true };
+/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; nilDump: when my Nil partner is already beaten in the trick and I cannot win it either, play my cheapest card (not a high one); aceRisk: when my partner is winning with a card the last player will probably beat, take the trick with my ace (third hand high); aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
+export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true, lowWhenLosing: true, aceFollow: true, nilDump: true, aceRisk: true };
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
@@ -439,6 +439,10 @@ export function expertPlay(g: GameState, seat: number): Card {
     const lead = g.trick[0].card.s;
     const ace = legal.find((c) => c.s === lead && lead !== 'S' && c.r === 14);
     if (ace && beats(ace, g) && currentBest(g) !== (seat + 2) % 4) return ace;
+    if (EXPERT_TUNE.aceRisk && ace && beats(ace, g) && g.trick.length === 2 && currentBest(g) === (seat + 2) % 4) {
+      const pc = g.trick.find((t) => t.seat === (seat + 2) % 4)!.card;
+      if (partnerCardRisk(g, seat, pc) > TUNE.risk) return ace;   // my partner is winning with a card the last player will probably beat: take the sure trick with the ace
+    }
   }
   if (EXPERT_TUNE.leadAces && g.trick.length === 0) { const ace = legal.find((c) => c.s !== 'S' && c.r === 14); if (ace) return ace; }
   const unseen = unseenCards(g, seat);
