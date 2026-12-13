@@ -38,11 +38,11 @@ export function GlobeArt() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
-    const SIZE = 176, dpr = Math.min(3, window.devicePixelRatio || 1);
+    const SIZE = 176, dpr = Math.min(2, window.devicePixelRatio || 1);   // capped: a 3x canvas redrawn every frame can overload weaker GPUs
     cv.width = SIZE * dpr; cv.height = SIZE * dpr;
     const ctx = cv.getContext('2d'); if (!ctx) return;
     ctx.scale(dpr, dpr);
-    let alive = true, raf = 0, last = 0, hovering = false;
+    let alive = true, raf = 0, last = 0, lastDraw = 0, hovering = false;
     let lon = -15;                                   // start over Africa / Europe
     let draw = (_l: number) => {};
     const r = SIZE / 2 - 6, cx = SIZE / 2, cy = SIZE / 2;
@@ -71,7 +71,12 @@ export function GlobeArt() {
         ctx.fillStyle = sea; ctx.beginPath(); path({ type: 'Sphere' }); ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 0.6; ctx.beginPath(); path(grat); ctx.stroke();
         // countries, each its own colour
-        countries.forEach((f, i) => { ctx.fillStyle = colorOf(f.id, i); ctx.beginPath(); path(f as never); ctx.fill(); });
+        // one fill per colour (8) instead of one per country (~177): far fewer canvas operations each frame
+        PALETTE.forEach((col) => {
+          ctx.fillStyle = col; ctx.beginPath();
+          countries.forEach((f, i) => { if (colorOf(f.id, i) === col) path(f as never); });
+          ctx.fill();
+        });
         ctx.strokeStyle = 'rgba(20,40,60,.55)'; ctx.lineWidth = 0.6; ctx.beginPath(); path(borders as never); ctx.stroke();
         // 3D shading and gloss
         const shade = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.45, r * 0.2, cx, cy, r * 1.05);
@@ -89,7 +94,9 @@ export function GlobeArt() {
     const tick = (t: number) => {
       if (!hovering) { raf = 0; return; }
       if (last) lon += ((t - last) / 1000) * 14;      // about 14° a second: a slow, gentle turn
-      last = t; draw(lon); raf = requestAnimationFrame(tick);
+      last = t;
+      if (t - lastDraw >= 33) { lastDraw = t; draw(lon); }   // about 30 redraws a second is plenty for a slow turn
+      raf = requestAnimationFrame(tick);
     };
     const host = cv.closest('.ring-btn') ?? cv;
     const enter = () => { if (still) return; hovering = true; last = 0; if (!raf) raf = requestAnimationFrame(tick); };

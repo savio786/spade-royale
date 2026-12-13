@@ -2161,7 +2161,7 @@ body.calm .ring-img, body.calm .promo-crown-img { animation: none; }
 /* Online Lobby icon: spinning globe + gold ring + orbiting cards */
 .globe-orbit { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
 .globe-orbit > * { grid-area: 1 / 1; }
-.orbit-globe { width: 80%; height: 80%; display: grid; place-items: center; z-index: 1; filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
+.orbit-globe { width: 80%; height: 80%; display: grid; place-items: center; z-index: 1; /* no CSS filter here: a blurred filter around an animating canvas is re-rendered every frame and made weak screens flash */ background: radial-gradient(ellipse 46% 40% at 50% 80%, rgba(0,0,0,.4), rgba(0,0,0,0) 100%); }
 .orbit-globe .globe-wrap { width: 100%; height: 100%; }
 .orbit-ring { width: 104%; height: 104%; border-radius: 50%; border: 7px solid #ffd45a; box-shadow: 0 0 14px rgba(255,200,70,.7), inset 0 0 8px rgba(120,70,0,.7); transform: rotate(-24deg) scaleY(.36); pointer-events: none; }
 .orbit-ring.back { z-index: 0; clip-path: inset(0 0 50% 0); opacity: .75; }
