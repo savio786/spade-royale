@@ -417,8 +417,8 @@ function dealRespectingVoids(g: GameState, deck: Card[], others: number[], sizes
  * Expert play: for each legal card, deal the cards nobody has shown to the other players at random many times, play the rest of
  * the round out with standard play, and pick the card with the best average result.
  */
-/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
-export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true, lowWhenLosing: true };
+/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
+export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true, lowWhenLosing: true, aceFollow: true };
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
@@ -431,6 +431,11 @@ export function expertPlay(g: GameState, seat: number): Card {
     const contract = sideSeats.reduce((a, i) => a + (g.bids[i] ?? 0), 0);
     const taken = sideSeats.reduce((a, i) => a + (g.bids[i] === 0 ? 0 : g.tricks[i]), 0);
     if (contract - taken > 0) return botPlay(g, seat);   // still needs tricks and either cannot win this one (give up the cheap card, keep the winners) or is last to play (win with the cheapest winner, nothing after it can change the trick)
+  }
+  if (EXPERT_TUNE.aceFollow && g.trick.length > 0) {
+    const lead = g.trick[0].card.s;
+    const ace = legal.find((c) => c.s === lead && lead !== 'S' && c.r === 14);
+    if (ace && beats(ace, g) && currentBest(g) !== (seat + 2) % 4) return ace;
   }
   if (EXPERT_TUNE.leadAces && g.trick.length === 0) { const ace = legal.find((c) => c.s !== 'S' && c.r === 14); if (ace) return ace; }
   const unseen = unseenCards(g, seat);
