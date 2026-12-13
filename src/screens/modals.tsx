@@ -1,4 +1,5 @@
 import { roundLogText } from '../../shared/playlog';
+import { handLogText } from '../lib/handlog';
 import { t as tr, LANGS, setLang, useLang } from '../lib/i18n';
 import { rich } from '../lib/rich';
 import { PartnersArt, SoloArt } from '../components/ModeArt';
@@ -681,7 +682,7 @@ export function SettingsModal({ onClose, installPrompt }: { onClose: () => void;
       </div>
       <button className="st-replay" onClick={() => { onClose(); window.dispatchEvent(new Event('spade-tutorial')); }}>{tr("Replay the 60-second tutorial")}</button>
       <button className="st-replay" onClick={() => {
-        const t = roundLogText();
+        const t = handLogText() || roundLogText();   // online tables run on the server, so the hand record kept by the table screen comes first; practice games keep the older log
         if (!t) { toast('No rounds played yet on this device', 'error'); return; }
         const done = () => toast('Copied: paste it into your message to the Spade Haven team');
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => toast('Could not copy', 'error')); else toast('Could not copy', 'error');

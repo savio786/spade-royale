@@ -14,6 +14,7 @@ export interface HandRec {
   me: number;             // the player's own seat
   names: string[];        // seat names (computer players marked)
   tricks: TrickRec[];
+  bids?: (number | null)[];   // the bids when the first trick ended (the scored hand has them in res)
   res?: RoundResult;      // set when the hand has been scored
   scores?: number[];      // each side's score after this hand
   bags?: number[];        // each side's bags after this hand
@@ -41,7 +42,7 @@ function save() {
 
 const names = (st: PublicState) => st.seats.map((s) => (s ? (s.bot ? `${s.name}` : s.name) : '—'));
 const fresh = (st: PublicState, gid: string): HandRec => ({
-  gid, n: st.history.length + 1, ts: Date.now(), mode: st.settings.mode, city: st.settings.city, me: st.mySeat, names: names(st), tricks: [],
+  gid, n: st.history.length + 1, ts: Date.now(), mode: st.settings.mode, city: st.settings.city, me: st.mySeat, names: names(st), tricks: [], bids: st.bids.slice(),
 });
 
 /** Called from the table whenever its state changes. Does nothing unless a trick just ended or a hand was just scored. */
@@ -69,3 +70,23 @@ export function observe(st: PublicState, gid: string) {
 /** Saved hands, oldest first. */
 export const hands = () => load().slice();
 export const clearHands = () => { stored = []; save(); };
+
+/** The last few hands as plain text (every bid and every trick, and the cards each seat played), so a misplay can be reported exactly. Includes the hand being played now, up to its last finished trick. */
+export function handLogText(): string {
+  const all = [...load(), ...(live ? [live] : [])].slice(-6);
+  return all.map((h) => {
+    const bids = h.res?.bids ?? h.bids ?? [];
+    const out: string[] = [
+      `Hand ${h.n} · ${h.mode} · ${h.city}${h.res ? '' : ' (in progress: finished tricks only)'}`,
+      'Seats: ' + h.names.map((n, i) => `${i}=${n}${i === h.me ? ' (you)' : ''}`).join(', '),
+      'Bids: ' + (bids.length ? bids.map((b, i) => `seat ${i}: ${b === null || b === undefined ? '-' : b === 0 ? 'NIL' : b}`).join(', ') : 'unknown'),
+    ];
+    const played: string[][] = [[], [], [], []];
+    h.tricks.forEach((t, k) => {
+      out.push(`Trick ${k + 1}: ` + t.cards.map((c, i) => { const sd = (t.lead + i) % 4; played[sd].push(c); return `seat ${sd} ${c}`; }).join(', ') + ` -> won by seat ${t.winner}`);
+    });
+    out.push('Cards played by each seat: ' + played.map((p, i) => `seat ${i}: ${p.join(' ') || '-'}`).join(' | '));
+    if (h.res) out.push(`Tricks won: ${h.res.tricks.join('/')} · points this hand: ${h.res.delta.join('/')} · bags added: ${h.res.bagsAdded.join('/')}`);
+    return out.join('\n');
+  }).join('\n\n----------\n\n');
+}
