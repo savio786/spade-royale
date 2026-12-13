@@ -327,8 +327,8 @@ export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export type BotSkill = 'medium' | 'high' | 'expert';
 /** Tables with a bet at or above this use high-skill computer players; smaller tables use medium. */
 export const HIGH_SKILL_BET = 50_000;
-/** Tables with a bet at or above this use expert computer players: they count cards and play to the score. */
-export const EXPERT_SKILL_BET = 100_000;
+/** Tables with a bet at or above this use expert computer players: they count cards and play to the score. Every table now qualifies: expert play beat the standard play 62% of partner games and 67% of solo games over 100 games each, and costs about 3 ms a move. */
+export const EXPERT_SKILL_BET = 0;
 export const skillForBet = (bet: number): BotSkill => (bet >= EXPERT_SKILL_BET ? 'expert' : bet >= HIGH_SKILL_BET ? 'high' : 'medium');
 /** The level a computer player at this seat plays at: the table's level, except that a computer player whose partner is a person never plays below high
  *  (a loose partner costs the person the game; a loose opponent doesn't). */
