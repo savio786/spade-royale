@@ -403,12 +403,15 @@ function rollout(g0: GameState, seat: number): number {
  * Expert play: for each legal card, deal the cards nobody has shown to the other players at random many times, play the rest of
  * the round out with standard play, and pick the card with the best average result.
  */
+/** Expert tuning (exported so a simulation can try other values). leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
+export const EXPERT_TUNE = { leadAces: true };
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
   const myNil = g.bids[seat] === 0 && g.tricks[seat] === 0;
   const partners = g.settings.mode === 'partners';
   if (nilAlive(g, seat)) return botPlay(g, seat);
+  if (EXPERT_TUNE.leadAces && g.trick.length === 0) { const ace = legal.find((c) => c.s !== 'S' && c.r === 14); if (ace) return ace; }
   const unseen = unseenCards(g, seat);
   const others = [0, 1, 2, 3].filter((x) => x !== seat);
   const sizes = others.map((x) => g.hands[x].length);
