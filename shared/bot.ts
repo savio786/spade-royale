@@ -333,12 +333,16 @@ export const HIGH_SKILL_BET = 50_000;
 /** Tables with a bet at or above this use expert computer players: they count cards and play to the score. Every table now qualifies: expert play beat the standard play 62% of partner games and 67% of solo games over 100 games each, and costs about 3 ms a move. */
 export const EXPERT_SKILL_BET = 0;
 export const skillForBet = (bet: number): BotSkill => (bet >= EXPERT_SKILL_BET ? 'expert' : bet >= HIGH_SKILL_BET ? 'high' : 'medium');
-/** The level a computer player at this seat plays at: the table's level, except that a computer player whose partner is a person never plays below high
- *  (a loose partner costs the person the game; a loose opponent doesn't). */
+/** The level a computer player at this seat plays at. A computer player whose partner is a person always plays at the table's top level (a loose partner costs the
+ *  person the game). A computer player playing AGAINST a person plays one level down, at high: the full standard strategy without the expert card counting, so the games
+ *  stay winnable and people stay at the table. (Expert beat the standard level 62% of partner games.) Computer-only tables play at the table's level. */
 export function botSkillAt(g: GameState, seat: number): BotSkill {
   const table = skillForBet(g.settings.bet);
   const partner = g.seats[(seat + 2) % 4];
-  return g.settings.mode === 'partners' && partner && !partner.bot && table === 'medium' ? 'high' : table;
+  const humanPartner = g.settings.mode === 'partners' && !!partner && !partner.bot;
+  if (humanPartner) return table === 'medium' ? 'high' : table;
+  const humanOpponent = [0, 1, 2, 3].some((x) => x !== seat && g.seats[x] && !g.seats[x]!.bot && (g.settings.mode !== 'partners' || x % 2 !== seat % 2));
+  return humanOpponent && table === 'expert' ? 'high' : table;
 }
 
 /** High plays the full strategy. Medium plays exactly like high. */
