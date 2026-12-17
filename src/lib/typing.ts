@@ -1,10 +1,17 @@
 // The owner's free typing-chat weekend: the server tells every device about it in `welcome` (from/until, ms epoch).
 import { useEffect, useState } from 'react';
 import { net } from './net';
+import { profile } from './profile';
 
 let win: { from: number; until: number } | null = null;
 const subs = new Set<() => void>();
-net.on((m) => { if (m.t === 'welcome') { win = m.typing ?? null; subs.forEach((f) => f()); } });
+net.on((m) => {
+  if (m.t !== 'welcome') return;
+  win = m.typing ?? null; subs.forEach((f) => f());
+  // the server knows who may type (Chat Pass, VIP, the open weekend): trust it, so every kind of device agrees
+  const u = m.chatUntil ?? 0;
+  if (u && profile.get().chatUntil !== u && (u === -1 || u > profile.get().chatUntil)) profile.set({ chatUntil: u });
+});
 
 /** The window to announce (now or coming up), or null once it is over. Re-checks every minute. */
 export function useTypingWindow() {

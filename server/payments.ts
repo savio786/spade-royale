@@ -197,6 +197,14 @@ export async function paypalCapture(orderId: string): Promise<{ ok: boolean; err
   return { ok: true };
 }
 
+/** When this player's typing chat runs until, counting a Chat Pass, VIP and the owner's open weekend (ms epoch, -1 = lifetime, 0 = none). */
+export function chatAccessUntil(playerId: string) {
+  const vals = [store.chatUntil[playerId] ?? 0, store.vipUntil[playerId] ?? 0, chatOpenUntil()];
+  if (vals.includes(-1)) return -1;
+  const m = Math.max(...vals);
+  return m > Date.now() ? m : 0;
+}
+
 /** Hands over purchases the device hasn't received yet (each only once). */
 export function claim(playerId: string) {
   const out = store.grants.filter((g) => g.playerId === playerId && !g.claimed);

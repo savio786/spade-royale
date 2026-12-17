@@ -26,7 +26,7 @@ import { mailConfigured, sendMail } from './mail';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
-import { claim, createCheckout, handleWebhook, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
+import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
 
 const PORT = Number(process.env.PORT || 8787);
 const DIST = join(process.cwd(), 'dist');
@@ -479,7 +479,7 @@ function handle(c: Client, m: ClientMsg) {
       c.auth = auth;
       if (prevId && prevId !== p.id) void presenceChanged(prevId); // this connection switched to another player
       void walletHello(c).catch((e) => console.error('wallet hello', e));
-      return send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn(), typing: chatOpenWindow() });
+      return send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn(), typing: chatOpenWindow(), chatUntil: chatAccessUntil(c.player.id) });
     }
     case 'health': {
       const n = (v: unknown) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? x : -1; };
