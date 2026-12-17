@@ -120,7 +120,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
               <button aria-label={tr("Next maximum")} onClick={() => setMaxF(cycle(MAX_STEPS, maxF, 1))}><Icon name="plus" size={16} /></button></div>
           </div>
         </div>
-        <button className="round-ui ol-chat" onClick={() => { sfx.click(); setChatOpen(true); }} aria-label={tr("Open lobby chat")}><Icon name="chat" size={26} />{unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}</button>
+        <button className="round-ui ol-chat" onClick={() => { sfx.click(); setChatOpen(true); }} aria-label={tr("Open lobby chat")}><Icon name="chat" size={26} /><span className="ol-chat-word">{tr("CHAT")}</span>{unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}</button>
         <div className="coins-pill small"><Coin size={26} /><span className="coins-num">{fmt(p.coins)}</span></div>
       </header>
       {typingWin && <div className="typing-banner" role="status">💬 {typingWin.from > Date.now() ? tr("Free typing chat for everyone: {a} to {b}", { a: fmtWhen(typingWin.from), b: fmtWhen(typingWin.until) }) : tr("Typing chat is free for everyone until {b}", { b: fmtWhen(typingWin.until) })}</div>}
