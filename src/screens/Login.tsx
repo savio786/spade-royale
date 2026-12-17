@@ -6,7 +6,7 @@ import { profile } from '../lib/profile';
 import { sfx } from '../lib/sound';
 import { continueAsGuest, deviceGuestName, finishNewGuest, notifyReturning, restoreWithCode } from '../lib/guest';
 
-type Step = null | 'email' | 'guest-new' | 'restore';
+type Step = null | 'email' | 'guest-new' | 'restore' | 'trailer';
 
 export function Login({ resetToken }: { resetToken?: string }) {
   const [step, setStep] = useState<Step>(null);
@@ -78,12 +78,20 @@ export function Login({ resetToken }: { resetToken?: string }) {
         </button>
         <button className="restore-link" onClick={() => { sfx.click(); setErr(null); setStep('restore'); }}>{tr("Have a guest code? Continue on this device")}</button>
         {/* Temporary promo: remove this line when the Android launch buzz is over. Not shown inside the app itself. */}
+        <button className="restore-link trailer-link" onClick={() => { sfx.click(); setStep('trailer'); }}>▶ {tr("Watch the 30-second trailer")}</button>
         {!googleBlocked() && (
           <a className="store-badge login-play" href="https://play.google.com/store/apps/details?id=com.spadehaven.app" target="_blank" rel="noopener noreferrer">
             <Icon name="android" size={30} /><span><small>Now on Android</small>Get it on Google Play</span>
           </a>
         )}
       </div>
+
+      {step === 'trailer' && (
+        <Modal title={tr("Spade Haven trailer")} onClose={() => setStep(null)}>
+          {/* Loaded only when opened, so the sign-in page stays light. */}
+          <video className="trailer-video" src="/media/trailer.mp4" poster="/media/poster.jpg" controls autoPlay playsInline preload="metadata" />
+        </Modal>
+      )}
 
       {step === 'guest-new' && (
         <Modal title={tr("Welcome to the table!")} onClose={() => setStep(null)}>

@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
-import { readFileSync, existsSync, statSync } from 'fs';
+import { readFileSync, existsSync, statSync, createReadStream } from 'fs';
 import { join, extname, normalize } from 'path';
 import { TableRuntime } from '../shared/runtime';
 import { isFreeChat } from '../shared/chat';
@@ -703,7 +703,7 @@ async function photoApi(req: import('http').IncomingMessage, res: import('http')
 }
 
 // ---- static hosting of the built app (optional, for one-box deployment) ----
-const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp3': 'audio/mpeg', '.txt': 'text/plain', '.xml': 'application/xml', '.woff': 'font/woff', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.txt': 'text/plain', '.xml': 'application/xml', '.woff': 'font/woff', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 // ---- leaderboard API ----
 const lastReport = new Map<string, number>();
 /** A random cookie that tells browsers apart, so a suspended player can't simply start a new guest account. */
@@ -970,6 +970,23 @@ const http = createServer((req, res) => {
   const headers: Record<string, string> = { 'content-type': type };
   // ?download → save as the original file (e.g. store artwork as .png, not converted by the browser)
   if (/[?&]download\b/.test(req.url || '') && urlPath.startsWith('/brand/')) headers['content-disposition'] = `attachment; filename="${urlPath.split('/').pop()}"`;
+  // Video is streamed in pieces (browsers, iPhones especially, ask for byte ranges), not read whole into memory.
+  if (extname(file) === '.mp4') {
+    const size = statSync(file).size;
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    headers['accept-ranges'] = 'bytes';
+    headers['cache-control'] = 'public, max-age=86400';
+    if (m && (m[1] || m[2])) {
+      let start = m[1] ? parseInt(m[1], 10) : size - parseInt(m[2], 10);
+      let end = m[1] && m[2] ? parseInt(m[2], 10) : size - 1;
+      start = Math.max(0, start); end = Math.min(size - 1, end);
+      if (start > end) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) });
+      return void createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...headers, 'content-length': String(size) });
+    return void createReadStream(file).pipe(res);
+  }
   res.writeHead(200, headers);
   res.end(readFileSync(file));
 });

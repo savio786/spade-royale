@@ -2532,5 +2532,7 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 /* Temporary Google Play promo on the sign-in screen */
 .login-play { margin-top: 10px; padding: 10px 22px 10px 16px; border-radius: 14px; }
 .login-play span { font-size: 24px; }
+.trailer-link { margin-top: 4px; font-weight: 700; }
+.trailer-video { display: block; width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
 .login-play small { font-size: 13px; }
 .ol-chat { flex: none; }
