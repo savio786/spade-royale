@@ -22,7 +22,7 @@ import { adminApi } from './admin';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
-import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
+import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
 import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
@@ -104,7 +104,7 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
   })().catch((e) => console.error('wallet payout', e));
 }
 /** verified = the connection proved it owns the account (key), which friends need; auth = that check in progress */
-interface Client { ip?: string; gchat?: boolean; gchatAt?: number[]; watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
+interface Client { sig?: string; ip?: string; gchat?: boolean; gchatAt?: number[]; watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
 
 // ---- lobby-wide chat: one shared room for everyone who has it open (the last 60 lines are kept in memory only) ----
 const gchatLog: GlobalChatLine[] = [];
@@ -310,6 +310,7 @@ function seatNow(c: Client, room: Room, paid: boolean): number {
   if (paid) (room.paid ??= new Set()).add(p.id);
   c.room = room;
   room.clients.add(c);
+  if (!room.rt.g.settings.isPrivate && c.sig && c.ip) for (const o of room.clients) if (o !== c && o.player && o.player.id !== p.id && o.ip === c.ip && o.sig === c.sig) flagLookalike(o.player.id, o.player.name, p.id, p.name);   // owner's note only
   send(c, { t: 'joined', tableId: room.id, seat, code: room.code, host: room.hostId === p.id, settings: room.rt.g.settings, ...(paid ? { wallet: true } : {}) });
   c.unsub = room.rt.subscribe(p.id, seat, (snap) => send(c, { t: 'snap', snap }));
   return seat;
@@ -376,6 +377,7 @@ function handle(c: Client, m: ClientMsg) {
       if (isBanned(p.id)) { c.player = null; send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* already closed */ } }, 300); return; }
       c.player = p;
       c.verified = false;
+      c.sig = typeof m.sig === 'string' && m.sig ? m.sig.slice(0, 200) : undefined;
       if (c.ip) noteIp(p.id, c.ip);   // owner-only record: which accounts share an address
       guestName(p.id).then((n) => { if (n && c.player === p) p.name = n; if (c.player === p) touch(p); });
       // friends need proof that this connection owns the account: its secret key (never shared with other players)

@@ -76,7 +76,10 @@ class Net {
 
   private helloMsg(): ClientMsg {
     const p = profile.get();
-    return { t: 'hello', player: { id: p.id, name: p.name || 'Guest', avatar: p.avatar, level: levelFromXp(p.xp), chat: canChat(p), stats: publicStats(p) }, key: p.guestKey ?? undefined };
+    // a rough look of this device (screen, type, time zone), only ever compared by the owner's check for one device playing several seats; never used to block anyone
+    let sig = '';
+    try { const n = navigator as Navigator & { deviceMemory?: number }; sig = [screen.width, screen.height, window.devicePixelRatio, n.platform, n.hardwareConcurrency, n.deviceMemory, n.maxTouchPoints, Intl.DateTimeFormat().resolvedOptions().timeZone, n.language].join('|'); } catch { /* ignore */ }
+    return { t: 'hello', sig, player: { id: p.id, name: p.name || 'Guest', avatar: p.avatar, level: levelFromXp(p.xp), chat: canChat(p), stats: publicStats(p) }, key: p.guestKey ?? undefined };
   }
   hello() { this.send(this.helloMsg()); }
   isOpen() { return !!this.ws && this.ws.readyState === WebSocket.OPEN; }

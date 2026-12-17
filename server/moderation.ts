@@ -152,3 +152,12 @@ export function sharedIpGroups() {
   for (const [id, list] of Object.entries(store.ips ?? {})) for (const x of list) if (now - x.at < IP_KEEP_MS) by.set(x.ip, [...(by.get(x.ip) ?? []), { id, at: x.at }]);
   return [...by.entries()].filter(([, v]) => v.length > 1).map(([ip, accounts]) => ({ ip, accounts: accounts.sort((a, b) => b.at - a.at) })).sort((a, b) => b.accounts[0].at - a.accounts[0].at);
 }
+
+/** Two different accounts that look like one device (same address, same screen/device traits) are at the same public table: leave the owner a note. Never blocks anyone. */
+export function flagLookalike(aId: string, aName: string, bId: string, bName: string) {
+  const now = Date.now();
+  if (store.reports.some((x) => x.byId === 'system' && x.reason === 'Same device?' && now - x.at < 6 * 3600_000 && x.note.includes(`[${aId}]`) && x.note.includes(`[${bId}]`))) return;
+  store.reports.unshift({ n: store.nextReport++, at: now, byId: 'system', byName: 'Automatic check', targetId: bId, targetName: bName, reason: 'Same device?', note: `${aName} [${aId}] and ${bName} [${bId}] sat at the same public table and look like the same device (same address and device traits). Families with similar devices can match too, so just have a look.` });
+  store.reports = store.reports.slice(0, 500);
+  save();
+}

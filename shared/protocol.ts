@@ -22,7 +22,7 @@ export interface SocialPerson { id: string; name: string; avatar: string; level:
 export interface SocialView { friends: SocialPerson[]; incoming: SocialPerson[]; outgoing: SocialPerson[] }
 
 export type ClientMsg =
-  | { t: 'hello'; player: PlayerHello; key?: string }   // key: the account secret, needed for friends
+  | { t: 'hello'; player: PlayerHello; key?: string; sig?: string }   // key: the account secret, needed for friends
   | { t: 'friendRequest'; name?: string; id?: string }
   | { t: 'friendRespond'; id: string; accept: boolean }
   | { t: 'friendRemove'; id: string }
