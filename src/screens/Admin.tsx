@@ -6,7 +6,7 @@ interface Row { id: string; name: string; kind: string; email: string; joined: n
 interface Data { total: number; withEmail: number; byKind: Record<string, number>; rows: Row[] }
 interface Rep { n: number; at: number; byName: string; targetId: string; targetName: string; reason: string; note: string; targetBanned: boolean; targetMuted?: boolean }
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
-interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean }
+interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
 type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'suspended' | 'stats' | 'coins';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
@@ -260,11 +260,11 @@ export function AdminPage() {
             </>)}
 
             {tab === 'muted' && (<>
-              <p>Players whose chat is turned off. They can still play. The game also does this automatically after repeated foul language.</p>
+              <p>Players whose chat is turned off. They can still play. The game also does this automatically after repeated foul language: first two warnings, then a mute of 10 minutes, then an hour, then a day, and the chat comes back on its own when the time is up.</p>
               {mutes.length === 0 && <p style={{ opacity: .7 }}>Nobody's chat is turned off.</p>}
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{mutes.map((m) => (
-                  <tr key={m.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}><b>{m.name}</b>{m.auto ? <><br /><small style={{ opacity: .7 }}>automatic</small></> : null}</td><td style={td}>{m.reason || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(m.at)}</td>
+                  <tr key={m.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}><b>{m.name}</b>{m.auto ? <><br /><small style={{ opacity: .7 }}>automatic</small></> : null}{m.until ? <><br /><small style={{ opacity: .7 }}>back on {new Date(m.until).toLocaleString()}</small></> : null}</td><td style={td}>{m.reason || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(m.at)}</td>
                     <td style={td}><button className="pill small-pill" onClick={() => void act('/api/admin/unmute', { id: m.id }, `${m.name} has their chat back.`)}>Give chat back</button></td></tr>
                 ))}</tbody></table></div>
             </>)}

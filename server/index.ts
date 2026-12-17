@@ -22,7 +22,7 @@ import { adminApi } from './admin';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
-import { MUTED_MESSAGE, SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, noteDevice, sameDevice, strike } from './moderation';
+import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, noteDevice, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
 import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
@@ -35,7 +35,7 @@ const TURN_MS = Number(process.env.TURN_MS || 12000);
 const BID_MS = Number(process.env.BID_MS || 15000);   // bidding gets 15 s (playing a card stays 12 s)
 const MAX_MISSED = Number(process.env.MAX_MISSED_TURNS || 3);
 
-interface Room { id: string; code: string | null; hostId: string; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
+interface Room { id: string; code: string | null; hostId: string; removed?: Set<string>; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
   /** game over: who has asked for / agreed to a rematch, and when the offer ends */
   rematch?: { votes: Set<string>; deadline: number; timer: ReturnType<typeof setTimeout>; done?: boolean };
   /** a rematch table: each person who said yes has their old seat held until they sit down */
@@ -316,6 +316,7 @@ const browserConflict = (room: Room, id: string) => room.rt.g.seats.some((s) => 
 
 function seatClient(c: Client, room: Room) {
   if (!c.player) return send(c, { t: 'error', message: 'Say hello first' });
+  if (room.removed?.has(c.player.id)) return send(c, { t: 'error', message: 'The owner of that table removed you, so you cannot join it again.' });
   if (browserConflict(room, c.player.id)) return send(c, { t: 'error', message: 'Another account from this browser is already at this table. Please choose a different table.' });
   stopWatching(c);
   leave(c, false);
@@ -467,6 +468,20 @@ function handle(c: Client, m: ClientMsg) {
       if (!r) return send(c, { t: 'error', message: 'No table with that code' });
       return seatClient(c, r);
     }
+    case 'remove': {
+      // private tables: only the owner, and only before a game starts or after it ends (so nobody's game or bet is cut short)
+      const r = c.room;
+      if (!r || !c.player || r.hostId !== c.player.id || !r.rt.g.settings.isPrivate) return;
+      const phase = r.rt.g.phase;
+      if (phase !== 'waiting' && phase !== 'gameOver') return send(c, { t: 'error', message: 'You can remove a player before a game starts or after it ends.' });
+      const target = r.rt.g.seats[Number(m.seat)];
+      if (!target || target.bot || target.id === c.player.id) return;
+      (r.removed ??= new Set()).add(target.id);
+      for (const x of [...r.clients]) if (x.player?.id === target.id) { send(x, { t: 'kicked', reason: 'The owner of the table removed you.' }); leave(x, false); }
+      if (r.away?.has(target.id)) { clearTimeout(r.away.get(target.id)); r.away.delete(target.id); }
+      if (r.rt.g.seats.some((s) => s?.id === target.id)) { r.rt.removeHuman(target.id); if (r.rt.humanCount() === 0) closeRoom(r); }
+      return;
+    }
     case 'fillBots':
       // private tables: only the host; public tables: anyone seated who doesn't want to wait
       if (c.room && c.player && (c.room.hostId === c.player.id || !c.room.rt.g.settings.isPrivate)) c.room.rt.fillWithBots(400);
@@ -482,7 +497,7 @@ function handle(c: Client, m: ClientMsg) {
     }
     case 'chat': {
       if (!c.room || !c.player) return;
-      if (isMuted(c.player.id)) return send(c, { t: 'error', message: MUTED_MESSAGE });
+      if (isMuted(c.player.id)) return send(c, { t: 'error', message: mutedMessage(c.player.id) });
       const isGift = String(m.text).startsWith('🎁:');
       // quick phrases and emoji are free; typed messages need a paid Chat Pass or VIP, checked against the server's purchase records
       const allowed = isGift || isFreeChat(String(m.text)) || hasChatPass(c.player.id) || (!paymentsEnabled() && process.env.ALLOW_TEST_PURCHASES === '1' && !!c.player.chat);
@@ -500,8 +515,8 @@ function handle(c: Client, m: ClientMsg) {
         const f = cleanChat(said);
         if (f.flagged) {
           said = f.text;
-          if (strike(c.player.id, c.player.name, String(m.text))) return send(c, { t: 'error', message: MUTED_MESSAGE });
-          send(c, { t: 'error', message: 'Please keep the chat friendly — foul language is hidden, and repeating it turns your chat off' });
+          if (strike(c.player.id, c.player.name, String(m.text))) return send(c, { t: 'error', message: mutedMessage(c.player.id) });
+          send(c, { t: 'error', message: `Warning ${strikeCount(c.player.id)} of 2: please keep the chat friendly. Foul language is hidden, and the next time turns your chat off for a while.` });
         }
       }
       return c.room.rt.say(c.room.rt.g.seats.findIndex((s) => s?.id === c.player!.id), said);

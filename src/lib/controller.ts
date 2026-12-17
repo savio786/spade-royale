@@ -26,6 +26,8 @@ export interface TableController {
   /** Buy a gift for one seat, or `'all'` for a round for the whole table. */
   gift(to: number | 'all', giftId: string, cost?: number): void;
   fillBots(): void;
+  /** Private table owner: remove another person from the table (before a game starts or after it ends). */
+  remove(seat: number): void;
   /** Game over: say yes to playing the same people again (online tables with 2+ real players). */
   rematch(): void;
   leave(): void;
@@ -66,6 +68,7 @@ export class LocalController implements TableController {
   chat(text: string) { this.rt.say(this.seat, text); }
   gift(to: number | 'all', giftId: string) { this.rt.gift(this.seat, to, giftId); }
   fillBots() { this.rt.fillWithBots(300); }
+  remove(_seat: number) { /* practice tables have no other people */ }
   rematch() { /* games against the computer just start again */ }
   leave() { this.rt.destroy(); this.subs.clear(); }
 }
@@ -122,6 +125,7 @@ export class RemoteController implements TableController {
   chat(text: string) { if (!this.watchId) net.send({ t: 'chat', text }); }
   gift(to: number | 'all', giftId: string, cost?: number) { if (!this.watchId) net.send({ t: 'gift', to, gift: giftId, cost }); }
   fillBots() { if (!this.watchId) net.send({ t: 'fillBots' }); }
+  remove(seat: number) { if (!this.watchId) net.send({ t: 'remove', seat }); }
   rematch() { if (!this.watchId) net.send({ t: 'rematch' }); }
   leave() { net.send(this.watchId ? { t: 'unwatch' } : { t: 'leave' }); this.watchId = null; this.off(); this.subs.clear(); }
 }

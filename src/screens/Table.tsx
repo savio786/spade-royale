@@ -42,6 +42,7 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
   const gid = useRef(Math.random().toString(36).slice(2, 8));   // identifies this game in the hand history
   const [vip, setVip] = useState(false);
   const [giftFor, setGiftFor] = useState<number | null>(null);
+  const [removeAsk, setRemoveAsk] = useState<number | null>(null);   // private table owner: the seat of the person they are about to remove (second tap confirms)
   const [cardSeat, setCardSeat] = useState<number | null>(null);
   const [flying, setFlying] = useState<{ id: number; e: string; to: string }[]>([]);
   const [unread, setUnread] = useState(0);
@@ -311,6 +312,13 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
                     {view.online && <button className="fill-now" onClick={() => ctl.fillBots()}>{view.settings.isPrivate ? 'Fill with bots' : 'Start now'}</button>}
                   </div>
                 )}
+                {view.online && view.host && view.settings.isPrivate && st.seats.some((x, i) => x && !x.bot && i !== me) && (
+                  <div className="waiting-actions">
+                    {st.seats.map((x, i) => (x && !x.bot && i !== me)
+                      ? <button key={i} className="fill-now" onClick={() => { sfx.click(); if (removeAsk === i) { setRemoveAsk(null); ctl.remove(i); } else setRemoveAsk(i); }}>{removeAsk === i ? tr('Tap again to remove {n}', { n: x.name }) : tr('Remove {n}', { n: x.name })}</button>
+                      : null)}
+                  </div>
+                )}
                 {view.code && (
                   <div className="invite">
                     <button className="invite-share" onClick={() => { sfx.click(); inviteToTable(view.code!); }}><Icon name="copy" size={20} /> INVITE FRIENDS</button>
@@ -407,9 +415,9 @@ export function Table({ ctl, onExit, onPlayAgain, onRematch }: { ctl: TableContr
       {view.kicked && (
         <div className="modal-backdrop">
           <div className="modal kicked" role="alertdialog" aria-label={tr("Disconnected for inactivity")}>
-            <h2 className="modal-title">{tr("Disconnected")}</h2>
+            <h2 className="modal-title">{view.kicked.startsWith('You missed') ? tr("Disconnected") : tr("Removed from the table")}</h2>
             <p className="center">{view.kicked}</p>
-            <p className="center muted small">A computer player took your seat, and your bet for this table was lost. Bid and play within {Math.round((view.snap?.turnTotal ?? 12000) / 1000)} seconds to stay in the game.</p>
+            {view.kicked.startsWith('You missed') && <p className="center muted small">A computer player took your seat, and your bet for this table was lost. Bid and play within {Math.round((view.snap?.turnTotal ?? 12000) / 1000)} seconds to stay in the game.</p>}
             <div className="btn-row"><Pill color="blue" onClick={leave}>{tr("Back to lobby")}</Pill></div>
           </div>
         </div>

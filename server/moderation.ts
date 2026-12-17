@@ -3,8 +3,8 @@ import { loadJSON, saveJSON } from './storage';
 
 export interface Ban { name: string; reason: string; at: number; email?: string }
 export interface Report { n: number; at: number; byId: string; byName: string; targetId: string; targetName: string; reason: string; note: string }
-export interface Mute { name: string; reason: string; at: number; auto?: boolean }
-interface Store { bans: Record<string, Ban>; bannedEmails: Record<string, true>; reports: Report[]; nextReport: number; muted: Record<string, Mute>; devices: Record<string, string>; bannedDevices: Record<string, true> }
+export interface Mute { name: string; reason: string; at: number; auto?: boolean; until?: number }   // until: when a timed mute ends (none = stays until the owner turns the chat back on)
+interface Store { bans: Record<string, Ban>; bannedEmails: Record<string, true>; reports: Report[]; nextReport: number; muted: Record<string, Mute>; muteLevel?: Record<string, { n: number; at: number }>; devices: Record<string, string>; bannedDevices: Record<string, true> }
 
 let store: Store = { bans: {}, bannedEmails: {}, reports: [], nextReport: 1, muted: {}, devices: {}, bannedDevices: {} };
 export async function initModeration() { store = { ...store, ...(await loadJSON<Store>('moderation', store)) }; if (!store.muted) store.muted = {}; if (!store.devices) store.devices = {}; if (!store.bannedDevices) store.bannedDevices = {}; }
@@ -53,28 +53,54 @@ export function dismissReport(n: number) { store.reports = store.reports.filter(
 
 // ---- chat muting ----
 export const MUTED_MESSAGE = 'Your chat has been turned off for breaking the game rules. You can still play.';
-export const isMuted = (id: string | undefined | null) => !!id && !!store.muted[id];
-export function mute(id: string, name: string, reason: string, auto = false) {
-  store.muted[id] = { name, reason: String(reason || '').slice(0, 200), at: Date.now(), ...(auto ? { auto: true } : {}) };
+/** Timed chat mutes grow with each repeat: 10 minutes, then 1 hour, then 1 day (the level starts over after 30 quiet days). */
+export const MUTE_STEPS_MS = [10 * 60_000, 60 * 60_000, 24 * 3600_000];
+const LEVEL_MEMORY_MS = 30 * 24 * 3600_000;
+export const isMuted = (id: string | undefined | null) => {
+  const m = id ? store.muted[id] : undefined;
+  if (!id || !m) return false;
+  if (m.until && Date.now() >= m.until) { delete store.muted[id]; save(); return false; }   // the timer ran out
+  return true;
+};
+/** What a muted player is told: how long is left (or that it stays off until the owner turns it back on). */
+export function mutedMessage(id: string | undefined | null) {
+  const m = id ? store.muted[id] : undefined;
+  if (!m?.until) return MUTED_MESSAGE;
+  const mins = Math.max(1, Math.ceil((m.until - Date.now()) / 60_000));
+  const left = mins >= 120 ? `${Math.round(mins / 60)} hours` : mins >= 60 ? 'about an hour' : `${mins} minute${mins === 1 ? '' : 's'}`;
+  return `Your chat is turned off for ${left} for breaking the game rules. You can still play, and it turns back on by itself.`;
+}
+export function mute(id: string, name: string, reason: string, auto = false, ms?: number) {
+  store.muted[id] = { name, reason: String(reason || '').slice(0, 200), at: Date.now(), ...(auto ? { auto: true } : {}), ...(ms ? { until: Date.now() + ms } : {}) };
   save();
 }
-export function unmute(id: string) { delete store.muted[id]; save(); strikes.delete(id); }
-export const listMuted = () => Object.entries(store.muted).map(([id, m]) => ({ id, ...m })).sort((a, b) => b.at - a.at);
+export function unmute(id: string) { delete store.muted[id]; if (store.muteLevel) delete store.muteLevel[id]; strikes.delete(id); save(); }
+export const listMuted = () => Object.entries(store.muted).filter(([id]) => isMuted(id)).map(([id, m]) => ({ id, ...m })).sort((a, b) => b.at - a.at);
 
-/** Foul language is starred out; three offences within 10 minutes turn the player's chat off and send the owner a report. */
+/** The strike count a player is at right now, 0 to 2 (used for the warning text). */
+export const strikeCount = (id: string) => (strikes.get(id) ?? []).filter((t) => Date.now() - t < 600_000).length;
+
+/** Foul language is starred out and the player is warned each time. The third offence within 10 minutes turns the chat off for a while: 10 minutes the first time, an hour the next, then a day.
+ *  A day-long mute also sends the owner a report, so a person can decide about a longer suspension. Returns how long the mute is (ms), or 0 when this was only a warning. */
 const strikes = new Map<string, number[]>();
-export function strike(id: string, name: string, said: string): boolean {
+export function strike(id: string, name: string, said: string): number {
   const now = Date.now();
   const list = [...(strikes.get(id) ?? []).filter((t) => now - t < 600_000), now];
   strikes.set(id, list);
-  if (list.length < 3) return false;
-  mute(id, name, 'Automatic: repeated foul language', true);
-  if (!store.reports.some((x) => x.byId === 'system' && x.targetId === id && now - x.at < 3600_000)) {
-    store.reports.unshift({ n: store.nextReport++, at: now, byId: 'system', byName: 'Automatic filter', targetId: id, targetName: name, reason: 'Foul language', note: `Chat turned off after repeated foul language. Last message: ${said}`.slice(0, 300) });
+  if (list.length < 3) return 0;
+  strikes.delete(id);
+  store.muteLevel ??= {};
+  const prev = store.muteLevel[id];
+  const level = prev && now - prev.at < LEVEL_MEMORY_MS ? prev.n : 0;   // how many timed mutes in the last 30 days
+  const ms = MUTE_STEPS_MS[Math.min(level, MUTE_STEPS_MS.length - 1)];
+  store.muteLevel[id] = { n: level + 1, at: now };
+  mute(id, name, `Automatic: repeated foul language (mute ${level + 1})`, true, ms);
+  if (level + 1 >= MUTE_STEPS_MS.length && !store.reports.some((x) => x.byId === 'system' && x.targetId === id && now - x.at < 3600_000)) {
+    store.reports.unshift({ n: store.nextReport++, at: now, byId: 'system', byName: 'Automatic filter', targetId: id, targetName: name, reason: 'Foul language', note: `Chat turned off ${level + 1} times in 30 days (now for a day). Last message: ${String(said).slice(0, 120)}`.slice(0, 300) });
     store.reports = store.reports.slice(0, 500);
   }
   save();
-  return true;
+  return ms;
 }
 
 // ---- devices: a suspended player can't just make a new account from the same browser ----
