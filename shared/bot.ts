@@ -436,8 +436,8 @@ function dealRespectingVoids(g: GameState, deck: Card[], others: number[], sizes
  * Expert play: for each legal card, deal the cards nobody has shown to the other players at random many times, play the rest of
  * the round out with standard play, and pick the card with the best average result.
  */
-/** Expert tuning (exported so a simulation can try other values). samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; nilKeep: when my Nil partner is already safe in the trick and I am following a plain suit, play my lowest card of it even if a higher one would win, and keep my high cards to cover them later; nilDump: when my Nil partner is already beaten in the trick and I cannot win it either, play my cheapest card (not a high one); aceRisk: when my partner is winning with a card the last player will probably beat, take the trick with my ace (third hand high); aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
-export const EXPERT_TUNE = { leadAces: true, samples: 28, voids: true, lowWhenLosing: true, aceFollow: true, nilDump: true, aceRisk: true, nilKeep: true };
+/** Expert tuning (exported so a simulation can try other values). lateCards/lateSamples: with this many cards or fewer left in hand, guess the hidden cards lateSamples times instead of samples; samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; nilKeep: when my Nil partner is already safe in the trick and I am following a plain suit, play my lowest card of it even if a higher one would win, and keep my high cards to cover them later; nilDump: when my Nil partner is already beaten in the trick and I cannot win it either, play my cheapest card (not a high one); aceRisk: when my partner is winning with a card the last player will probably beat, take the trick with my ace (third hand high); aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
+export const EXPERT_TUNE = { leadAces: true, samples: 28, lateCards: 7, lateSamples: 120, voids: true, lowWhenLosing: true, aceFollow: true, nilDump: true, aceRisk: true, nilKeep: true };
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
@@ -465,7 +465,7 @@ export function expertPlay(g: GameState, seat: number): Card {
   const others = [0, 1, 2, 3].filter((x) => x !== seat);
   const sizes = others.map((x) => g.hands[x].length);
   if (unseen.length !== sizes.reduce((a, b) => a + b, 0)) return botPlay(g, seat);
-  const SAMPLES = EXPERT_TUNE.samples;
+  const SAMPLES = partners && g.hands[seat].length <= EXPERT_TUNE.lateCards ? EXPERT_TUNE.lateSamples : EXPERT_TUNE.samples;   // late in the round the hidden cards are few and the result rides on one card: guess more times
   const score = new Map<string, number>(legal.map((c) => [c.s + c.r, 0]));
   for (let k = 0; k < SAMPLES; k++) {
     const deck = unseen.slice();
