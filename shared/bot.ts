@@ -97,6 +97,14 @@ function coverChoice(g: GameState, seat: number, partner: number, legal: Card[])
   return best;
 }
 
+/** How often computer opponents go hunting for a person's Nil: this share of rounds (decided per round and seat, so a bot is consistent within a round). 1 = every round. */
+export const HUNT = { chance: 0.5 };
+function huntsThisRound(g: GameState, seat: number): boolean {
+  if (HUNT.chance >= 1) return true;
+  const h = Math.abs(Math.sin((g.round + 1) * 12.9898 + (seat + 1) * 78.233 + (g.scores[0] ?? 0) * 0.37 + (g.scores[1] ?? 0) * 0.73)) * 43758.5453;
+  return (h - Math.floor(h)) < HUNT.chance;
+}
+
 let inSearch = false;   // true while a look-ahead is playing the rest of the round out (those plays use the plain rules, no nested search)
 
 /**
@@ -254,8 +262,8 @@ export function botPlay(g: GameState, seat: number): Card {
     // partner already played and somebody else is winning: partner is safe, play on normally
   }
 
-  // 2b) An opponent's Nil is alive: try to make them take a trick
-  if (!inSearch) {
+  // 2b) An opponent's Nil is alive: try to make them take a trick (in some rounds only, so a Nil is not always hunted down)
+  if (!inSearch && huntsThisRound(g, seat)) {
     const nilSeat = [0, 1, 2, 3].find((x) => x !== seat && sideOf(mode, x) !== sideOf(mode, seat) && g.bids[x] === 0 && g.tricks[x] === 0);
     if (nilSeat !== undefined) {
       const searched = nilSearch(g, seat, nilSeat, legal);
