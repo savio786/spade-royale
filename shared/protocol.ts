@@ -46,6 +46,7 @@ export type ClientMsg =
   | { t: 'chat'; text: string }
   | { t: 'gchatOpen' }                   // open the lobby-wide chat: send me the recent lines and new ones as they come
   | { t: 'gchatClose' }
+  | { t: 'gwho' }                        // who is online right now (for the lobby chat's "Who's on" list)
   | { t: 'gchat'; text: string }         // say something in the lobby-wide chat
   | { t: 'leave' }
   | { t: 'rematch' }                    // on the game-over screen: I want to play the same people again
@@ -53,10 +54,13 @@ export type ClientMsg =
   | { t: 'rejoin'; tableId: string };   // after a dropped connection: take my seat back
 
 /** One line in the lobby-wide chat. */
+/** A person who is online right now (shown in the lobby chat's "Who's on" list): name and picture only, and whether they are standing in the lobby or sitting at a table. */
+export interface WhoRow { id: string; name: string; avatar: string; at: 'lobby' | 'table' }
 export interface GlobalChatLine { id: number; at: number; pid: string; name: string; avatar: string; text: string }
 
 export type ServerMsg =
   | { t: 'gchatLog'; lines: GlobalChatLine[] }
+  | { t: 'gwhoList'; people: WhoRow[]; total: number }
   | { t: 'gchatLine'; line: GlobalChatLine }
   | { t: 'pong' }
   | { t: 'rematch'; votes: number[]; humans: number[]; deadline: number; cancelled?: boolean }   // who has said yes (seats), who is asked (seats), when the offer ends

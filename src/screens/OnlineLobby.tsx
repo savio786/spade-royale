@@ -12,7 +12,7 @@ import { sfx } from '../lib/sound';
 import { store } from '../lib/payments';
 import { highRoller, highRollerTheme, themeById, themeVars } from '../lib/themes';
 import { CreateTableModal, RoomTypeModal, StartRequest } from './modals';
-import type { OnlineCounts } from '../../shared/protocol';
+import type { OnlineCounts, WhoRow } from '../../shared/protocol';
 import { CityRing, lookFor } from '../components/CityRing';
 
 /** Order joining players are seated in (matches the server): partners sit across from each other. */
@@ -37,6 +37,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
   const [chatOpen, setChatOpen] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [unread, setUnread] = useState(0);
+  const [who, setWho] = useState<{ people: WhoRow[]; total: number } | null>(null);
   const chatShown = useRef(false);
   useEffect(() => { chatShown.current = chatOpen; if (chatOpen) setUnread(0); }, [chatOpen]);
   useEffect(() => {
@@ -45,6 +46,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
     const off = net.on((m) => {
       if (m.t === 'welcome') net.send({ t: 'gchatOpen' });   // after a reconnect: ask for the room again
       if (m.t === 'gchatLog') setLines(m.lines.map(conv));
+      if (m.t === 'gwhoList') setWho({ people: m.people, total: m.total });
       if (m.t === 'gchatLine') {
         setLines((old) => [...old.filter((x) => x.id !== m.line.id), conv(m.line)].slice(-60));
         if (m.line.pid !== mineId() && !chatShown.current && !isMutedId(profile.get(), m.line.pid)) setUnread((u) => u + 1);
@@ -54,6 +56,12 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
     net.send({ t: 'gchatOpen' });
     return () => { off(); net.send({ t: 'gchatClose' }); };
   }, []);
+  useEffect(() => {   // while the chat is open, refresh the "Who's on" list every 10 seconds
+    if (!chatOpen) return;
+    net.send({ t: 'gwho' });
+    const t = setInterval(() => net.send({ t: 'gwho' }), 10_000);
+    return () => clearInterval(t);
+  }, [chatOpen]);
   useEffect(() => {
     const off = net.on((m) => { if (m.t === 'tables') { setLive(m.tables); setOnline(m.online); } if (m.t === 'welcome') setOnline(m.online); });
     net.send({ t: 'list' });
@@ -137,7 +145,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
         )}
       </div>
 
-      {chatOpen && <ChatPanel view={null} me={-1} lines={lines} title={tr("Lobby chat")} onClose={() => setChatOpen(false)} onSend={(t) => net.send({ t: 'gchat', text: t })} />}
+      {chatOpen && <ChatPanel view={null} me={-1} lines={lines} who={who} title={tr("Lobby chat")} onClose={() => setChatOpen(false)} onSend={(t) => net.send({ t: 'gchat', text: t })} />}
       {creating === 'pick' && (
         <RoomTypeModal title={tr("CHOOSE YOUR TABLE")} online={status === 'online' ? online : null} onClose={() => setCreating(null)} onPick={(m) => { setMode(m); setCreating(m); }} />
       )}

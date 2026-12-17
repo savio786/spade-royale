@@ -7,7 +7,7 @@ import { readFileSync, existsSync, statSync, createReadStream } from 'fs';
 import { join, extname, normalize } from 'path';
 import { TableRuntime } from '../shared/runtime';
 import { isFreeChat } from '../shared/chat';
-import type { ClientMsg, GlobalChatLine, PlayerHello, ServerMsg, TableSummary } from '../shared/protocol';
+import type { ClientMsg, GlobalChatLine, PlayerHello, WhoRow, ServerMsg, TableSummary } from '../shared/protocol';
 import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
 import { initAudit, noteWin } from './audit';
@@ -152,6 +152,19 @@ async function friendOp(c: Client, m: ClientMsg) {
   }
 }
 
+/** Everyone who is connected right now (one row per person, suspended people left out): name and picture only. People in the lobby first. */
+function whoList(): { t: 'gwhoList'; people: WhoRow[]; total: number } {
+  const seen = new Map<string, WhoRow>();
+  for (const cl of clients) {
+    const pl = cl.player;
+    if (!pl || isBanned(pl.id)) continue;
+    const row: WhoRow = { id: pl.id, name: pl.name, avatar: pl.avatar, at: cl.room ? 'table' : 'lobby' };
+    const old = seen.get(pl.id);
+    if (!old || (old.at === 'table' && row.at === 'lobby')) seen.set(pl.id, row);
+  }
+  const people = [...seen.values()].sort((a, b) => (a.at === b.at ? a.name.localeCompare(b.name) : a.at === 'lobby' ? -1 : 1));
+  return { t: 'gwhoList', people: people.slice(0, 150), total: people.length };
+}
 function onlineCounts(): Record<Mode, number> & { total: number; lobby: number } {
   // real people only: seated humans per mode, people in the lobby (connected, not at a table), and everyone connected
   const o = { solo: 0, partners: 0, total: 0, lobby: 0 };
@@ -577,9 +590,14 @@ function handle(c: Client, m: ClientMsg) {
     case 'gchatOpen': {
       if (!c.player) return;
       c.gchat = true;
-      return send(c, { t: 'gchatLog', lines: gchatLog });
+      send(c, { t: 'gchatLog', lines: gchatLog });
+      return send(c, whoList());
     }
     case 'gchatClose': c.gchat = false; return;
+    case 'gwho': {
+      if (!c.player) return;
+      return send(c, whoList());
+    }
     case 'gchat': {
       if (!c.player) return;
       const pl = c.player;

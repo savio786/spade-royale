@@ -1880,6 +1880,8 @@ body.calm .table-shape .aurora { opacity: .55; }
 /* chat box: the middle shows the table's messages in a box (picture, name, text), the typing bar sits under it */
 .chat-mid { position: absolute; left: 286px; right: 306px; top: 14px; bottom: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .chat-mid .chat-custom { position: relative; left: auto; right: auto; bottom: auto; flex: none; }
+.chat-who-btn { flex: none; align-self: center; padding: 6px 16px; border-radius: 999px; border: 2px solid #aebcff; background: rgba(22,38,160,.9); color: #fff; font: inherit; font-weight: 800; font-size: 18px; cursor: pointer; }
+.who-at { opacity: .75; font-size: .8em; }
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px;
   background: linear-gradient(180deg, rgba(20,34,150,.88), rgba(8,14,90,.9)); border: 4px solid #c9d2ff; box-shadow: 0 0 0 3px #050a3a, 0 10px 30px rgba(0,0,0,.55);
   scrollbar-width: thin; scrollbar-color: #6b7cff transparent; animation: fadeIn .2s; }

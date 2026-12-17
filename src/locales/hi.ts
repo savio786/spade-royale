@@ -445,5 +445,12 @@ const dict: Record<string, string> = {
  "Rankings are by stakes won. Partners: a win adds your table's stake, a loss takes it off. Solo: 1st adds 1.8× the stake, 2nd adds the stake, 3rd and 4th lose it. The coins you collect are paid separately.": "रैंकिंग जीती गई स्टेक के आधार पर होती है। जोड़ी: जीत पर आपकी टेबल की स्टेक जुड़ती है और हार पर घटती है। अकेले: पहले स्थान पर 1.8× स्टेक जुड़ती है, दूसरे पर स्टेक जुड़ती है, तीसरे और चौथे की स्टेक घटती है। आपके द्वारा जीते गए सिक्के अलग से दिए जाते हैं।",
  "TABLE & CARDS": "टेबल और पत्ते",
   "Copy last rounds (to report a bad bot move)": "पिछले राउंड कॉपी करें (बॉट की गलत चाल बताने के लिए)",
+  "{n} online": "{n} ऑनलाइन",
+  "Who's on?": "कौन ऑनलाइन है?",
+  "Back to messages": "संदेशों पर वापस",
+  "Players online now": "अभी ऑनलाइन खिलाड़ी",
+  "at a table": "टेबल पर",
+  "in the lobby": "लॉबी में",
+  "…and {n} more": "…और {n} और",
 };
 export default dict;

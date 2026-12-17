@@ -891,8 +891,9 @@ function GameOver({ st, practice, onReview, rematch, onRematch, onLobby, onAgain
 
 /** One line of the lobby-wide chat (the same panel is used for the table chat and for the lobby chat). */
 export interface ChatLine { id: number; name: string; avatar: string; pid: string; text: string; mine: boolean }
-export function ChatPanel({ view, me, onClose, onSend, lines, title }: { view: CtlView | null; me: number; onClose: () => void; onSend: (t: string) => void; lines?: ChatLine[]; title?: string }) {
+export function ChatPanel({ view, me, onClose, onSend, lines, title, who }: { view: CtlView | null; me: number; onClose: () => void; onSend: (t: string) => void; lines?: ChatLine[]; title?: string; who?: { people: { id: string; name: string; avatar: string; at: 'lobby' | 'table' }[]; total: number } | null }) {
   const [text, setText] = useState('');
+  const [showWho, setShowWho] = useState(false);
   const p = useProfile();
   const unlocked = canChat(p);
   const pass = chatPassLabel(p);
@@ -921,6 +922,22 @@ export function ChatPanel({ view, me, onClose, onSend, lines, title }: { view: C
         <button className="chat-back" onClick={() => { sfx.click(); onClose(); }}>{tr("BACK")}</button>
       </aside>
       <div className="chat-mid">
+      {lines && who && (
+        <button className="chat-who-btn" onClick={() => { sfx.click(); setShowWho((v) => !v); }} aria-pressed={showWho}>
+          👥 {tr("{n} online", { n: who.total })} · {showWho ? tr("Back to messages") : tr("Who's on?")}
+        </button>
+      )}
+      {lines && who && showWho ? (
+        <div className="chat-log chat-who" aria-label={tr("Players online now")}>
+          {who.people.map((w) => (
+            <div key={w.id} className="cl-line">
+              <Avatar k={w.avatar} size={44} />
+              <span className="cl-body"><b className="cl-name">{w.name}</b> <span className="cl-text who-at">{w.at === 'table' ? tr("at a table") : tr("in the lobby")}</span></span>
+            </div>
+          ))}
+          {who.total > who.people.length && <p className="cl-empty">{tr("…and {n} more", { n: who.total - who.people.length })}</p>}
+        </div>
+      ) : (
       <div className="chat-log" ref={logRef} aria-live="polite" aria-label={lines ? tr("Messages in the lobby") : tr("Messages at this table")}>
         {msgs.length === 0 && <div className="cl-empty-wrap"><img className="cl-empty-img" src="/ui/chat-bubbles.webp" alt="" aria-hidden="true" draggable={false} /><p className="cl-empty">{tr("No messages yet. Tap a phrase or an emoji to say something.")}</p></div>}
         {msgs.map((m) => (
@@ -941,6 +958,7 @@ export function ChatPanel({ view, me, onClose, onSend, lines, title }: { view: C
           </div>
         ))}
       </div>
+      )}
       <div className="chat-custom">
         {unlocked && ownKeys ? (
           <div className="ck-wrap">
