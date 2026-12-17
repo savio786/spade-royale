@@ -19,13 +19,14 @@ import { checkName, createGuest, guestName, loadAccount, savedCoins, renameAccou
 import * as friends from './friends';
 import { AuthError, authConfig, changePassword, facebookSignIn, forgotPassword, googleSignIn, resetPassword, signIn, signUp } from './auth';
 import { adminApi } from './admin';
+import { unsubApi } from './announce';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
-import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
+import { claim, createCheckout, handleWebhook, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
 
 const PORT = Number(process.env.PORT || 8787);
 const DIST = join(process.cwd(), 'dist');
@@ -478,7 +479,7 @@ function handle(c: Client, m: ClientMsg) {
       c.auth = auth;
       if (prevId && prevId !== p.id) void presenceChanged(prevId); // this connection switched to another player
       void walletHello(c).catch((e) => console.error('wallet hello', e));
-      return send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn() });
+      return send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn(), typing: chatOpenWindow() });
     }
     case 'health': {
       const n = (v: unknown) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? x : -1; };
@@ -739,6 +740,7 @@ function json(res: import('http').ServerResponse, code: number, body: unknown) {
 function api(req: import('http').IncomingMessage, res: import('http').ServerResponse) {
   const url = new URL(req.url || '/', 'http://x');
   if (req.method === 'OPTIONS') return json(res, 204, null);
+  if (req.method === 'GET' && url.pathname === '/api/unsub') return void unsubApi(res, url).catch(() => { try { res.writeHead(500); res.end(); } catch { /* ignore */ } });
   if (url.pathname.startsWith('/api/admin')) return void adminApi(req, res, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), (id) => { for (const c of [...clients]) if (c.player?.id === id) { leave(c, false); send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* closed */ } }, 300); } }, () => { for (const c of clients) { send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn() }); void walletHello(c).catch(() => {}); } }).catch(() => { try { res.writeHead(500); res.end(); } catch { /* ignore */ } });
   if (req.method === 'POST' && url.pathname === '/api/report-player') return void reportPlayerApi(req, res);
   if (url.pathname === '/api/track') return void trackApi(req, res, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim());

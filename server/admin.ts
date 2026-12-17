@@ -11,7 +11,8 @@ import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
 import { reviewReport } from './review';
-import { chatAccessList, chatOpenUntil, grantChatDays, setChatOpen } from './payments';
+import { recipients, sendAll, sendTest, status as mailStatus, mailConfigured } from './announce';
+import { chatAccessList, chatOpenWindow, grantChatDays, setChatOpen } from './payments';
 
 const KEY = (process.env.ADMIN_KEY || '').trim();
 export const adminEnabled = KEY.length >= 16;
@@ -38,8 +39,8 @@ const acctId = (id: unknown) => String(id ?? '').slice(0, 64);
 export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}) {
   if (!adminEnabled) return json(res, 404, { error: 'not found' });
   const p = url.pathname;
-  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/review', '/api/admin/chat'].includes(p))
-    || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
+  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat'].includes(p))
+    || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/announce', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
   if (!known) return json(res, 404, { error: 'not found' });
   const f = fails.get(ip);
   if (f && f.until > Date.now()) return json(res, 429, { error: 'Too many wrong keys. Try again in 15 minutes.' });
@@ -92,7 +93,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     const far = (u: number) => (u === -1 ? Infinity : u);
     const rows = chatAccessList().map((c) => { const a = byId.get(c.id); return { ...c, name: a?.name ?? '(account not found)', kind: a?.kind ?? '', email: a?.email ?? '' }; })
       .sort((x, y) => far(Math.max(y.passUntil, y.vipUntil)) - far(Math.max(x.passUntil, x.vipUntil)));
-    return json(res, 200, { rows, openUntil: chatOpenUntil() });
+    return json(res, 200, { rows, open: chatOpenWindow() });
   }
   if (p === '/api/admin/review') return json(res, 200, reviewReport(accounts));
   if (p === '/api/admin/ips') {   // accounts that connect from the same internet address (a household is normal; this only lists, it never acts)
@@ -100,6 +101,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     const groups = sharedIpGroups().slice(0, 100).map((g) => ({ ip: g.ip, accounts: g.accounts.map((x) => ({ id: x.id, name: byId.get(x.id)?.name ?? '(deleted)', last: x.at, banned: isBanned(x.id), muted: isMuted(x.id) })) }));
     return json(res, 200, { rows: groups });
   }
+  if (p === '/api/admin/announce' && req.method === 'GET') return json(res, 200, { recipients: (await recipients(accounts)).length, mailReady: mailConfigured(), status: mailStatus });
   if (p === '/api/admin/muted') return json(res, 200, { rows: listMuted() });
   if (p === '/api/admin/bans') return json(res, 200, { rows: listBans() });
   if (p === '/api/admin/reports') return json(res, 200, { rows: listReports().map((r) => ({ ...r, targetBanned: isBanned(r.targetId), targetMuted: isMuted(r.targetId) })) });
@@ -107,12 +109,28 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
   const b = await body(req);
   if (p === '/api/admin/reports/dismiss') { dismissReport(Number(b.n)); return json(res, 200, { ok: true }); }
   if (p === '/api/admin/wallet') { await setWalletOn(b.on === true); onWallet(); console.log(`[admin] server-side coins ${b.on === true ? 'ON' : 'OFF'}`); return json(res, 200, { ok: true, on: walletOn() }); }
-  if (p === '/api/admin/chatopen') {   // everyone may type for 1 to 72 hours (0 closes it)
-    const hours = Number(b.hours);
-    if (!Number.isFinite(hours) || hours < 0 || hours > 72) return json(res, 400, { error: 'Enter between 0 and 72 hours.' });
-    setChatOpen(hours);
-    console.log(`[admin] typing chat open to everyone for ${hours} hour(s)`);
-    return json(res, 200, { ok: true, openUntil: chatOpenUntil() });
+  if (p === '/api/admin/announce') {   // test (to one address you type) or send to everyone who can be emailed, one separate email each
+    const subject = String(b.subject ?? '').trim().slice(0, 120), text = String(b.body ?? '').trim();
+    if (!subject || text.length < 10) return json(res, 400, { error: 'Write a subject and a message first.' });
+    if (!mailConfigured()) return json(res, 400, { error: 'Email is not set up on the server.' });
+    if (typeof b.testTo === 'string' && b.testTo) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.testTo)) return json(res, 400, { error: 'That test address does not look right.' });
+      const ok = await sendTest(b.testTo, subject, text);
+      return json(res, ok ? 200 : 502, ok ? { ok: true } : { error: 'The mail service refused it. Check the server log.' });
+    }
+    const list = await recipients(accounts);
+    if (b.confirmCount !== list.length) return json(res, 400, { error: `The count changed (now ${list.length}). Reload and check again.` });
+    if (!(await sendAll(list, subject, text))) return json(res, 409, { error: 'An announcement is already being sent.' });
+    console.log(`[admin] announcement "${subject}" started for ${list.length} players`);
+    return json(res, 200, { ok: true, total: list.length });
+  }
+  if (p === '/api/admin/chatopen') {   // everyone may type from one time to another (at most 7 days); until 0 closes it
+    const from = Number(b.from), until = Number(b.until);
+    if (until === 0) { setChatOpen(0, 0); console.log('[admin] typing chat for everyone: closed'); return json(res, 200, { ok: true }); }
+    if (!Number.isFinite(from) || !Number.isFinite(until) || until <= Date.now() || until <= from || until - from > 7 * 864e5) return json(res, 400, { error: 'Pick a start and an end in the future, at most 7 days apart.' });
+    setChatOpen(from, until);
+    console.log(`[admin] typing chat open to everyone from ${new Date(from).toISOString()} to ${new Date(until).toISOString()}`);
+    return json(res, 200, { ok: true });
   }
   const id = acctId(b.id);
   const a = accounts.find((x) => x.id === id);

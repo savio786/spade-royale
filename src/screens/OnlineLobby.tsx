@@ -14,6 +14,8 @@ import { highRoller, highRollerTheme, themeById, themeVars } from '../lib/themes
 import { CreateTableModal, RoomTypeModal, StartRequest } from './modals';
 import type { OnlineCounts, WhoRow } from '../../shared/protocol';
 import { CityRing, lookFor } from '../components/CityRing';
+import { useTypingWindow } from '../lib/typing';
+const fmtWhen = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** Order joining players are seated in (matches the server): partners sit across from each other. */
 const joinSeat = (t: TableSummary) => {
@@ -22,6 +24,7 @@ const joinSeat = (t: TableSummary) => {
 };
 
 export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: (r: StartRequest) => void }) {
+  const typingWin = useTypingWindow();
   const p = useProfile();
   const [mode, setMode] = useState<Mode>('partners');
   const [minF, setMinF] = useState<number | null>(null);
@@ -120,6 +123,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
         <button className="round-ui ol-chat" onClick={() => { sfx.click(); setChatOpen(true); }} aria-label={tr("Open lobby chat")}><Icon name="chat" size={26} />{unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}</button>
         <div className="coins-pill small"><Coin size={26} /><span className="coins-num">{fmt(p.coins)}</span></div>
       </header>
+      {typingWin && <div className="typing-banner" role="status">💬 {typingWin.from > Date.now() ? tr("Free typing chat for everyone: {a} to {b}", { a: fmtWhen(typingWin.from), b: fmtWhen(typingWin.until) }) : tr("Typing chat is free for everyone until {b}", { b: fmtWhen(typingWin.until) })}</div>}
 
       <div className="lt-row">
         <button className="lt-create" onClick={() => { sfx.click(); setCreating('pick'); }} aria-label={tr("Create a table")}>

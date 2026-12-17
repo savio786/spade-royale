@@ -8,7 +8,7 @@ interface Rep { n: number; at: number; byName: string; targetId: string; targetN
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
 interface IpGroup { ip: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins';
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins' | 'announce';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
@@ -47,7 +47,17 @@ export function AdminPage() {
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [chatRows, setChatRows] = useState<ChatRow[]>([]);
-  const [chatOpen, setChatOpen] = useState(0);
+  const [ann, setAnn] = useState<{ recipients: number; mailReady: boolean; status: { running: boolean; total: number; sent: number; failed: number; subject: string } } | null>(null);
+  const [annSubject, setAnnSubject] = useState('Free typing chat this weekend on Spade Haven');
+  const [annBody, setAnnBody] = useState('Hi,\n\nThis weekend, from Friday 11:00 pm to Sunday 11:00 pm EST, everyone can type their own messages in the Spade Haven lobby chat and at the tables, free. No Chat Pass needed.\n\nOpen the game and tap the chat button to say hello. Please keep it friendly: foul language is hidden, and the report button is there if you need it.\n\nSee you at the tables!');
+  const [annTest, setAnnTest] = useState('');
+  const [chatOpen, setChatOpen] = useState<{ from: number; until: number } | null>(null);
+  const nextDay = (dow: number, plus = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7) + plus); return d; };
+  const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  // default window: Friday 11:00 pm EST (04:00 UTC Saturday) to Sunday 11:00 pm EST; the pickers show this device's own clock
+  const estFri = (plus: number) => { const d = nextDay(5, plus); return toLocal(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + 1, 4, 0))); };
+  const [openFrom, setOpenFrom] = useState(() => estFri(0));
+  const [openTo, setOpenTo] = useState(() => estFri(2));
   const [guests, setGuests] = useState(false);   // list guests too (they have no email)
   useEffect(() => {
     document.title = 'Owner · Spade Haven';
@@ -71,7 +81,8 @@ export function AdminPage() {
       if (t === 'stats') setStats(await call('/api/admin/analytics'));
       if (t === 'coins') setWallet(await call('/api/admin/wallet'));
       if (t === 'review') setReview(await call('/api/admin/review'));
-      if (t === 'chat') { const c = (await call('/api/admin/chat')) as { rows: ChatRow[]; openUntil?: number }; setChatRows(c.rows); setChatOpen(c.openUntil ?? 0); }
+      if (t === 'announce') setAnn(await call('/api/admin/announce'));
+      if (t === 'chat') { const c = (await call('/api/admin/chat')) as { rows: ChatRow[]; open?: { from: number; until: number } | null }; setChatRows(c.rows); setChatOpen(c.open ?? null); }
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
       if (t === 'ips') setIps(((await call('/api/admin/ips')) as { rows: IpGroup[] }).rows);
       if (t === 'suspended') setBans(((await call('/api/admin/bans')) as { rows: BanRow[] }).rows);
@@ -139,7 +150,7 @@ export function AdminPage() {
         ) : (
           <>
             <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins']] as [Tab, string][]).map(([t, l]) => (
+              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins'], ['announce', 'Email everyone']] as [Tab, string][]).map(([t, l]) => (
                 <button key={t} className={`pill small-pill ${tab === t ? 'gold' : ''}`} onClick={() => go(t)}>{l}</button>
               ))}
               <button className="pill small-pill" onClick={() => void refresh()}>Refresh</button>
@@ -251,10 +262,11 @@ export function AdminPage() {
             </>)}
 
             {tab === 'chat' && (<>
-              <p><b>Typing chat for everyone:</b> {chatOpen > Date.now() ? `OPEN until ${date(chatOpen)}` : 'closed (only Chat Pass and VIP can type)'}</p>
-              <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Confirm label="Open for 24 hours" onGo={() => void act('/api/admin/chatopen', { hours: 24 }, 'Everyone can type in chat for the next 24 hours. Players see it the next time they open the game.')} />
-                {chatOpen > Date.now() && <Confirm label="Close now" danger onGo={() => void act('/api/admin/chatopen', { hours: 0 }, 'Typing chat is closed again.')} />}
+              <p><b>Typing chat for everyone:</b> {chatOpen ? (chatOpen.from > Date.now() ? `scheduled: ${date(chatOpen.from)} to ${date(chatOpen.until)}` : `OPEN until ${date(chatOpen.until)}`) : 'closed (only Chat Pass and VIP can type)'}</p>
+              <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                From <input type="datetime-local" style={input} value={openFrom} onChange={(e) => setOpenFrom(e.target.value)} /> to <input type="datetime-local" style={input} value={openTo} onChange={(e) => setOpenTo(e.target.value)} />
+                <Confirm label="Schedule it" onGo={() => { const f = new Date(openFrom).getTime(), u = new Date(openTo).getTime(); if (!f || !u) { setErr('Pick both times first.'); return; } void act('/api/admin/chatopen', { from: f, until: u }, 'Saved. Typing chat opens for everyone at the start time and closes itself at the end time. Players see it the next time they open or refresh the game.'); }} />
+                {chatOpen && <Confirm label="Cancel / close now" danger onGo={() => void act('/api/admin/chatopen', { until: 0 }, 'Typing chat for everyone is closed.')} />}
               </p>
               <p>Everyone whose chat is on right now: a Chat Pass (bought or free invite days), VIP Club (which includes chat), or both. {chatRows.length} {chatRows.length === 1 ? 'player' : 'players'}.</p>
               {chatRows.length === 0 && <p style={{ opacity: .7 }}>No one has chat switched on right now.</p>}
@@ -267,6 +279,21 @@ export function AdminPage() {
                     <td style={td}>{r.vip ? (r.vipUntil === -1 ? 'Lifetime' : date(r.vipUntil)) : '—'}</td>
                     <td style={td}>{r.paid ? 'Yes' : 'Free'}</td></tr>
                 ))}</tbody></table></div>
+            </>)}
+
+            {tab === 'announce' && (<>
+              {!ann ? <p>Loading…</p> : (<>
+                <p>Each player gets their <b>own separate email</b> from Spade Haven, signed "Spade Haven Team", with a link to stop announcements. Nobody sees anyone else's address. Players with an email on file who have not unsubscribed: <b>{ann.recipients}</b>.</p>
+                {!ann.mailReady && <p style={{ color: '#ffb3b3' }}>Email is not set up on the server, so nothing can be sent.</p>}
+                {ann.status.total > 0 && <p>Last send: "{ann.status.subject}" — {ann.status.sent} sent, {ann.status.failed} failed, of {ann.status.total}{ann.status.running ? ' (still sending…)' : ''}. <button className="pill small-pill" onClick={() => void refresh('announce')}>Refresh</button></p>}
+                <p><input style={{ ...input, width: '100%', maxWidth: 520 }} value={annSubject} maxLength={120} onChange={(e) => setAnnSubject(e.target.value)} placeholder="Subject" /></p>
+                <p><textarea style={{ ...input, width: '100%', maxWidth: 520, height: 260 }} value={annBody} maxLength={3500} onChange={(e) => setAnnBody(e.target.value)} placeholder="Message" /></p>
+                <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input style={{ ...input, width: 240 }} type="email" value={annTest} onChange={(e) => setAnnTest(e.target.value)} placeholder="Your own email, for a test" />
+                  <Confirm label="Send a test to this address" onGo={() => { if (!annTest) { setErr('Type your own email address for the test first.'); return; } void act('/api/admin/announce', { subject: annSubject, body: annBody, testTo: annTest }, `Test sent to ${annTest}. Check that inbox (and spam).`); }} />
+                </p>
+                <p><Confirm label={`Send to ${ann.recipients} players`} danger onGo={() => void act('/api/admin/announce', { subject: annSubject, body: annBody, confirmCount: ann.recipients }, 'Sending has started, one email at a time. Tap Refresh to see progress.')} /></p>
+              </>)}
             </>)}
 
             {tab === 'muted' && (<>

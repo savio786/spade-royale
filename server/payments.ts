@@ -20,7 +20,7 @@ export const paymentProvider = (): 'paypal' | 'stripe' | null => (stripeOn() ? '
 export const paymentsEnabled = () => paymentProvider() !== null;
 
 interface Grant { session: string; playerId: string; productId: string; at: number; claimed: boolean }
-interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number>; openUntil?: number } // ms epoch, -1 = lifetime
+interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number>; openFrom?: number; openUntil?: number } // ms epoch, -1 = lifetime
 
 let store: Store = { grants: [], chatUntil: {}, vipUntil: {} };
 export async function initPayments() { store = { ...store, ...(await loadJSON('purchases', store)) }; store.vipUntil ??= {}; }
@@ -33,9 +33,11 @@ export const isVip = (playerId: string) => active(store.vipUntil[playerId]);
 export function hasChatPass(playerId: string) {
   return active(store.chatUntil[playerId]) || isVip(playerId) || chatOpenUntil() > 0;
 }
-/** Owner's free typing day: everyone can type until this time (0 = not open). */
-export function chatOpenUntil() { const u = store.openUntil ?? 0; return u > Date.now() ? u : 0; }
-export function setChatOpen(hours: number) { store.openUntil = hours > 0 ? Date.now() + hours * 36e5 : 0; save(); }
+/** Owner's free typing window: everyone can type from openFrom to openUntil. Returns the end time while it is open right now, else 0. */
+export function chatOpenUntil() { const u = store.openUntil ?? 0, f = store.openFrom ?? 0, n = Date.now(); return u > n && f <= n ? u : 0; }
+/** The window as saved (it may start in the future): { from, until } or null. */
+export function chatOpenWindow() { const u = store.openUntil ?? 0; return u > Date.now() ? { from: store.openFrom ?? 0, until: u } : null; }
+export function setChatOpen(from: number, until: number) { store.openFrom = until > 0 ? from : 0; store.openUntil = until; save(); }
 
 /** Everyone whose chat is on right now, for the owner's Admin page: from a Chat Pass (paid or free invite days), VIP, or both. until: ms epoch, -1 = lifetime. */
 export function chatAccessList() {

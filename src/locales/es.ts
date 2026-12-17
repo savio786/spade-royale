@@ -50,6 +50,8 @@ const dict: Record<string, string> = {
  "CREATE TABLE": "CREAR MESA",
  "Cancel": "Cancelar",
  "Can’t reach the game server": "No se puede conectar con el servidor del juego",
+ "Free typing chat for everyone: {a} to {b}": "Chat de texto gratis para todos: {a} a {b}",
+ "Typing chat is free for everyone until {b}": "El chat de texto es gratis para todos hasta {b}",
  "Chat Pass": "Pase de chat",
  "Choose a new password": "Elige una contraseña nueva",
  "Choose room type": "Elige el tipo de sala",
