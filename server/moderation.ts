@@ -83,7 +83,7 @@ export const strikeCount = (id: string) => (strikes.get(id) ?? []).filter((t) =>
 /** Foul language is starred out and the player is warned each time. The third offence within 10 minutes turns the chat off for a while: 10 minutes the first time, an hour the next, then a day.
  *  A day-long mute also sends the owner a report, so a person can decide about a longer suspension. Returns how long the mute is (ms), or 0 when this was only a warning. */
 const strikes = new Map<string, number[]>();
-export function strike(id: string, name: string, said: string): number {
+export function strike(id: string, name: string, said: string, why = 'foul language'): number {
   const now = Date.now();
   const list = [...(strikes.get(id) ?? []).filter((t) => now - t < 600_000), now];
   strikes.set(id, list);
@@ -94,9 +94,9 @@ export function strike(id: string, name: string, said: string): number {
   const level = prev && now - prev.at < LEVEL_MEMORY_MS ? prev.n : 0;   // how many timed mutes in the last 30 days
   const ms = MUTE_STEPS_MS[Math.min(level, MUTE_STEPS_MS.length - 1)];
   store.muteLevel[id] = { n: level + 1, at: now };
-  mute(id, name, `Automatic: repeated foul language (mute ${level + 1})`, true, ms);
+  mute(id, name, `Automatic: repeated ${why} (mute ${level + 1})`, true, ms);
   if (level + 1 >= MUTE_STEPS_MS.length && !store.reports.some((x) => x.byId === 'system' && x.targetId === id && now - x.at < 3600_000)) {
-    store.reports.unshift({ n: store.nextReport++, at: now, byId: 'system', byName: 'Automatic filter', targetId: id, targetName: name, reason: 'Foul language', note: `Chat turned off ${level + 1} times in 30 days (now for a day). Last message: ${String(said).slice(0, 120)}`.slice(0, 300) });
+    store.reports.unshift({ n: store.nextReport++, at: now, byId: 'system', byName: 'Automatic filter', targetId: id, targetName: name, reason: why === 'foul language' ? 'Foul language' : 'Spam', note: `Chat turned off ${level + 1} times in 30 days (now for a day). Last message: ${String(said).slice(0, 120)}`.slice(0, 300) });
     store.reports = store.reports.slice(0, 500);
   }
   save();

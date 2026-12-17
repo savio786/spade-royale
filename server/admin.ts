@@ -36,11 +36,11 @@ const body = (req: IncomingMessage) => new Promise<Record<string, unknown>>((res
 });
 const acctId = (id: unknown) => String(id ?? '').slice(0, 64);
 
-export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}) {
+export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}, onClearChat: () => void = () => {}) {
   if (!adminEnabled) return json(res, 404, { error: 'not found' });
   const p = url.pathname;
   const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat'].includes(p))
-    || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/announce', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
+    || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/clearchat', '/api/admin/announce', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
   if (!known) return json(res, 404, { error: 'not found' });
   const f = fails.get(ip);
   if (f && f.until > Date.now()) return json(res, 429, { error: 'Too many wrong keys. Try again in 15 minutes.' });
@@ -124,6 +124,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     console.log(`[admin] announcement "${subject}" started for ${list.length} players`);
     return json(res, 200, { ok: true, total: list.length });
   }
+  if (p === '/api/admin/clearchat') { onClearChat(); console.log('[admin] lobby chat cleared'); return json(res, 200, { ok: true }); }
   if (p === '/api/admin/chatopen') {   // everyone may type from one time to another (at most 7 days); until 0 closes it
     const from = Number(b.from), until = Number(b.until);
     if (until === 0) { setChatOpen(0, 0); console.log('[admin] typing chat for everyone: closed'); return json(res, 200, { ok: true }); }

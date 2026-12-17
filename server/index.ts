@@ -7,6 +7,7 @@ import { readFileSync, existsSync, statSync, createReadStream } from 'fs';
 import { join, extname, normalize } from 'path';
 import { TableRuntime } from '../shared/runtime';
 import { isFreeChat } from '../shared/chat';
+import { guardTyped } from './chatguard';
 import type { ClientMsg, GlobalChatLine, PlayerHello, WhoRow, ServerMsg, TableSummary } from '../shared/protocol';
 import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
@@ -26,7 +27,7 @@ import { mailConfigured, sendMail } from './mail';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
-import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
+import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenUntil, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
 
 const PORT = Number(process.env.PORT || 8787);
 const DIST = join(process.cwd(), 'dist');
@@ -105,7 +106,7 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
   })().catch((e) => console.error('wallet payout', e));
 }
 /** verified = the connection proved it owns the account (key), which friends need; auth = that check in progress */
-interface Client { sig?: string; ip?: string; gchat?: boolean; gchatAt?: number[]; watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
+interface Client { since: number; seen?: { t: number; k: string }[]; sig?: string; ip?: string; gchat?: boolean; gchatAt?: number[]; watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
 
 // ---- lobby-wide chat: one shared room for everyone who has it open (the last 60 lines are kept in memory only) ----
 const gchatLog: GlobalChatLine[] = [];
@@ -609,9 +610,17 @@ function handle(c: Client, m: ClientMsg) {
       const allowed = isFreeChat(said) || hasChatPass(pl.id) || (!paymentsEnabled() && process.env.ALLOW_TEST_PURCHASES === '1' && !!pl.chat);
       if (!allowed) return send(c, { t: 'error', message: 'Get a Chat Pass to type your own messages — quick phrases and emoji are free' });
       const now = Date.now();
+      if (!isFreeChat(said)) {
+        const g = guardTyped(c, said, now);
+        if (!g.ok) {
+          if (g.spam && strike(pl.id, pl.name, said, 'spam')) return send(c, { t: 'error', message: mutedMessage(pl.id) });
+          return send(c, { t: 'error', message: g.error });
+        }
+        said = g.text;
+      }
       c.chats = c.chats.filter((t) => now - t < 10_000);
       c.gchatAt = (c.gchatAt ?? []).filter((t) => now - t < 30_000);
-      if (c.chats.length >= 6 || c.gchatAt.length >= 8 || (c.gchatAt.length && now - c.gchatAt[c.gchatAt.length - 1] < 1500)) return send(c, { t: 'error', message: 'Slow down a little — too many messages at once' });
+      if (c.chats.length >= 6 || c.gchatAt.length >= 8 || (c.gchatAt.length && now - c.gchatAt[c.gchatAt.length - 1] < (chatOpenUntil() ? 3000 : 1500))) return send(c, { t: 'error', message: 'Slow down a little — too many messages at once' });
       c.chats.push(now); c.gchatAt.push(now);
       if (!isFreeChat(said)) {
         const f = cleanChat(said);
@@ -643,6 +652,12 @@ function handle(c: Client, m: ClientMsg) {
     }
       let said = String(m.text);
       if (!said.startsWith('🎁:') && !isFreeChat(said)) {
+        const g = guardTyped(c, said.replace(/\s+/g, ' ').trim(), Date.now());
+        if (!g.ok) {
+          if (g.spam && strike(c.player.id, c.player.name, said, 'spam')) return send(c, { t: 'error', message: mutedMessage(c.player.id) });
+          return send(c, { t: 'error', message: g.error });
+        }
+        said = g.text;
         const f = cleanChat(said);
         if (f.flagged) {
           said = f.text;
@@ -741,7 +756,7 @@ function api(req: import('http').IncomingMessage, res: import('http').ServerResp
   const url = new URL(req.url || '/', 'http://x');
   if (req.method === 'OPTIONS') return json(res, 204, null);
   if (req.method === 'GET' && url.pathname === '/api/unsub') return void unsubApi(res, url).catch(() => { try { res.writeHead(500); res.end(); } catch { /* ignore */ } });
-  if (url.pathname.startsWith('/api/admin')) return void adminApi(req, res, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), (id) => { for (const c of [...clients]) if (c.player?.id === id) { leave(c, false); send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* closed */ } }, 300); } }, () => { for (const c of clients) { send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn() }); void walletHello(c).catch(() => {}); } }).catch(() => { try { res.writeHead(500); res.end(); } catch { /* ignore */ } });
+  if (url.pathname.startsWith('/api/admin')) return void adminApi(req, res, url, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), (id) => { for (const c of [...clients]) if (c.player?.id === id) { leave(c, false); send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* closed */ } }, 300); } }, () => { for (const c of clients) { send(c, { t: 'welcome', online: onlineCounts(), wallet: walletOn() }); void walletHello(c).catch(() => {}); } }, () => { gchatLog.length = 0; for (const o of clients) if (o.gchat) send(o, { t: 'gchatLog', lines: [] }); }).catch(() => { try { res.writeHead(500); res.end(); } catch { /* ignore */ } });
   if (req.method === 'POST' && url.pathname === '/api/report-player') return void reportPlayerApi(req, res);
   if (url.pathname === '/api/track') return void trackApi(req, res, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim());
   if (url.pathname.startsWith('/api/guest')) return guestApi(req, res, url);
@@ -1013,7 +1028,7 @@ const http = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server: http, path: '/ws' });
 wss.on('connection', (ws, req) => {
-  const c: Client = { ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), ws, player: null, room: null, unsub: null, verified: false, auth: null, fops: [], gifts: [], chats: [] };
+  const c: Client = { since: Date.now(), ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), ws, player: null, room: null, unsub: null, verified: false, auth: null, fops: [], gifts: [], chats: [] };
   clients.add(c);
   ws.on('message', (raw) => {
     try { handle(c, JSON.parse(String(raw))); } catch (e) { send(c, { t: 'error', message: 'Bad message' }); }

@@ -266,6 +266,7 @@ export function AdminPage() {
               <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 From <input type="datetime-local" style={input} value={openFrom} onChange={(e) => setOpenFrom(e.target.value)} /> to <input type="datetime-local" style={input} value={openTo} onChange={(e) => setOpenTo(e.target.value)} />
                 <Confirm label="Schedule it" onGo={() => { const f = new Date(openFrom).getTime(), u = new Date(openTo).getTime(); if (!f || !u) { setErr('Pick both times first.'); return; } void act('/api/admin/chatopen', { from: f, until: u }, 'Saved. Typing chat opens for everyone at the start time and closes itself at the end time. Players see it the next time they open or refresh the game.'); }} />
+                <Confirm label="Clear lobby chat" onGo={() => void act('/api/admin/clearchat', {}, 'The lobby chat was cleared for everyone.')} />
                 {chatOpen && <Confirm label="Cancel / close now" danger onGo={() => void act('/api/admin/chatopen', { until: 0 }, 'Typing chat for everyone is closed.')} />}
               </p>
               <p>Everyone whose chat is on right now: a Chat Pass (bought or free invite days), VIP Club (which includes chat), or both. {chatRows.length} {chatRows.length === 1 ? 'player' : 'players'}.</p>
