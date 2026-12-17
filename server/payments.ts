@@ -20,7 +20,7 @@ export const paymentProvider = (): 'paypal' | 'stripe' | null => (stripeOn() ? '
 export const paymentsEnabled = () => paymentProvider() !== null;
 
 interface Grant { session: string; playerId: string; productId: string; at: number; claimed: boolean }
-interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number> } // ms epoch, -1 = lifetime
+interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number>; openUntil?: number } // ms epoch, -1 = lifetime
 
 let store: Store = { grants: [], chatUntil: {}, vipUntil: {} };
 export async function initPayments() { store = { ...store, ...(await loadJSON('purchases', store)) }; store.vipUntil ??= {}; }
@@ -31,8 +31,11 @@ const active = (u: number | undefined) => u === -1 || (typeof u === 'number' && 
 export const isVip = (playerId: string) => active(store.vipUntil[playerId]);
 /** A paid Chat Pass, or VIP membership (which includes chat). */
 export function hasChatPass(playerId: string) {
-  return active(store.chatUntil[playerId]) || isVip(playerId);
+  return active(store.chatUntil[playerId]) || isVip(playerId) || chatOpenUntil() > 0;
 }
+/** Owner's free typing day: everyone can type until this time (0 = not open). */
+export function chatOpenUntil() { const u = store.openUntil ?? 0; return u > Date.now() ? u : 0; }
+export function setChatOpen(hours: number) { store.openUntil = hours > 0 ? Date.now() + hours * 36e5 : 0; save(); }
 
 /** Everyone whose chat is on right now, for the owner's Admin page: from a Chat Pass (paid or free invite days), VIP, or both. until: ms epoch, -1 = lifetime. */
 export function chatAccessList() {
@@ -195,7 +198,8 @@ export async function paypalCapture(orderId: string): Promise<{ ok: boolean; err
 /** Hands over purchases the device hasn't received yet (each only once). */
 export function claim(playerId: string) {
   const out = store.grants.filter((g) => g.playerId === playerId && !g.claimed);
-  const paid = { chatUntil: store.chatUntil[playerId] ?? 0, vipUntil: store.vipUntil[playerId] ?? 0 };
+  const own = store.chatUntil[playerId] ?? 0, open = chatOpenUntil();
+  const paid = { chatUntil: own === -1 ? -1 : Math.max(own, open), vipUntil: store.vipUntil[playerId] ?? 0 };
   if (!out.length) return { grants: [], ...paid };
   out.forEach((g) => (g.claimed = true));
   save();

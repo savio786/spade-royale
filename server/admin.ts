@@ -11,7 +11,7 @@ import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
 import { reviewReport } from './review';
-import { chatAccessList } from './payments';
+import { chatAccessList, chatOpenUntil, grantChatDays, setChatOpen } from './payments';
 
 const KEY = (process.env.ADMIN_KEY || '').trim();
 export const adminEnabled = KEY.length >= 16;
@@ -92,7 +92,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     const far = (u: number) => (u === -1 ? Infinity : u);
     const rows = chatAccessList().map((c) => { const a = byId.get(c.id); return { ...c, name: a?.name ?? '(account not found)', kind: a?.kind ?? '', email: a?.email ?? '' }; })
       .sort((x, y) => far(Math.max(y.passUntil, y.vipUntil)) - far(Math.max(x.passUntil, x.vipUntil)));
-    return json(res, 200, { rows });
+    return json(res, 200, { rows, openUntil: chatOpenUntil() });
   }
   if (p === '/api/admin/review') return json(res, 200, reviewReport(accounts));
   if (p === '/api/admin/ips') {   // accounts that connect from the same internet address (a household is normal; this only lists, it never acts)
@@ -107,6 +107,13 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
   const b = await body(req);
   if (p === '/api/admin/reports/dismiss') { dismissReport(Number(b.n)); return json(res, 200, { ok: true }); }
   if (p === '/api/admin/wallet') { await setWalletOn(b.on === true); onWallet(); console.log(`[admin] server-side coins ${b.on === true ? 'ON' : 'OFF'}`); return json(res, 200, { ok: true, on: walletOn() }); }
+  if (p === '/api/admin/chatopen') {   // everyone may type for 1 to 72 hours (0 closes it)
+    const hours = Number(b.hours);
+    if (!Number.isFinite(hours) || hours < 0 || hours > 72) return json(res, 400, { error: 'Enter between 0 and 72 hours.' });
+    setChatOpen(hours);
+    console.log(`[admin] typing chat open to everyone for ${hours} hour(s)`);
+    return json(res, 200, { ok: true, openUntil: chatOpenUntil() });
+  }
   const id = acctId(b.id);
   const a = accounts.find((x) => x.id === id);
   if (!a) return json(res, 404, { error: 'That account was not found.' });
@@ -119,6 +126,13 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     if (!Number.isFinite(coins) || coins < 1 || coins > MAX_GIFT) return json(res, 400, { error: `Enter between 1 and ${MAX_GIFT.toLocaleString('en-US')} coins.` });
     giftCoins(a.id, coins);
     console.log(`[admin] gift ${coins} coins to ${a.id} (${a.name})`);
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/chatday') {   // owner gives free Chat Pass days (1 to 30), added to what the player has
+    const days = Math.floor(Number(b.days));
+    if (!Number.isFinite(days) || days < 1 || days > 30) return json(res, 400, { error: 'Enter between 1 and 30 days.' });
+    grantChatDays(a.id, days);
+    console.log(`[admin] ${days} free chat day(s) to ${a.id} (${a.name})`);
     return json(res, 200, { ok: true });
   }
   if (p === '/api/admin/wipe') { removePlayer(a.id, a.name); return json(res, 200, { ok: true }); }

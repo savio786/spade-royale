@@ -47,6 +47,7 @@ export function AdminPage() {
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [chatRows, setChatRows] = useState<ChatRow[]>([]);
+  const [chatOpen, setChatOpen] = useState(0);
   const [guests, setGuests] = useState(false);   // list guests too (they have no email)
   useEffect(() => {
     document.title = 'Owner · Spade Haven';
@@ -70,7 +71,7 @@ export function AdminPage() {
       if (t === 'stats') setStats(await call('/api/admin/analytics'));
       if (t === 'coins') setWallet(await call('/api/admin/wallet'));
       if (t === 'review') setReview(await call('/api/admin/review'));
-      if (t === 'chat') setChatRows(((await call('/api/admin/chat')) as { rows: ChatRow[] }).rows);
+      if (t === 'chat') { const c = (await call('/api/admin/chat')) as { rows: ChatRow[]; openUntil?: number }; setChatRows(c.rows); setChatOpen(c.openUntil ?? 0); }
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
       if (t === 'ips') setIps(((await call('/api/admin/ips')) as { rows: IpGroup[] }).rows);
       if (t === 'suspended') setBans(((await call('/api/admin/bans')) as { rows: BanRow[] }).rows);
@@ -115,6 +116,7 @@ export function AdminPage() {
         ? <button className="pill small-pill" onClick={() => void act('/api/admin/unmute', { id: r.id }, `${r.name} has their chat back.`)}>Give chat back</button>
         : <Confirm label="Turn off chat" onGo={() => void act('/api/admin/mute', { id: r.id, reason }, `${r.name}'s chat is turned off.`)} />}
       <Confirm label={`Give ${Number(gift) > 0 ? Number(gift).toLocaleString('en-US') : ''} coins`.replace('  ', ' ')} onGo={() => { if (!(Number(gift) >= 1)) { setErr('Type the gift amount first.'); return; } void act('/api/admin/gift', { id: r.id, coins: Number(gift) }, `${r.name} will get ${Number(gift).toLocaleString('en-US')} coins the next time they open the game.`); }} />
+      <Confirm label="Give 1 day of typing chat" onGo={() => void act('/api/admin/chatday', { id: r.id, days: 1 }, `${r.name} can type their own chat messages for one day.`)} />
       <Confirm label="Wipe winnings" onGo={() => void act('/api/admin/wipe', { id: r.id }, `${r.name} was taken off the leaderboards.`)} />
     </span>
   );
@@ -249,6 +251,11 @@ export function AdminPage() {
             </>)}
 
             {tab === 'chat' && (<>
+              <p><b>Typing chat for everyone:</b> {chatOpen > Date.now() ? `OPEN until ${date(chatOpen)}` : 'closed (only Chat Pass and VIP can type)'}</p>
+              <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Confirm label="Open for 24 hours" onGo={() => void act('/api/admin/chatopen', { hours: 24 }, 'Everyone can type in chat for the next 24 hours. Players see it the next time they open the game.')} />
+                {chatOpen > Date.now() && <Confirm label="Close now" danger onGo={() => void act('/api/admin/chatopen', { hours: 0 }, 'Typing chat is closed again.')} />}
+              </p>
               <p>Everyone whose chat is on right now: a Chat Pass (bought or free invite days), VIP Club (which includes chat), or both. {chatRows.length} {chatRows.length === 1 ? 'player' : 'players'}.</p>
               {chatRows.length === 0 && <p style={{ opacity: .7 }}>No one has chat switched on right now.</p>}
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
