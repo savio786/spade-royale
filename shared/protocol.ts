@@ -44,12 +44,20 @@ export type ClientMsg =
   | { t: 'perf'; ms: number; open: boolean; waited: number; pre?: number; paint?: number }   // how long the "Connecting to table" screen lasted (timing only)
   | { t: 'act'; action: Action }
   | { t: 'chat'; text: string }
+  | { t: 'gchatOpen' }                   // open the lobby-wide chat: send me the recent lines and new ones as they come
+  | { t: 'gchatClose' }
+  | { t: 'gchat'; text: string }         // say something in the lobby-wide chat
   | { t: 'leave' }
   | { t: 'rematch' }                    // on the game-over screen: I want to play the same people again
   | { t: 'ping' }                      // heartbeat: the server answers with pong, so a dead connection is noticed quickly
   | { t: 'rejoin'; tableId: string };   // after a dropped connection: take my seat back
 
+/** One line in the lobby-wide chat. */
+export interface GlobalChatLine { id: number; at: number; pid: string; name: string; avatar: string; text: string }
+
 export type ServerMsg =
+  | { t: 'gchatLog'; lines: GlobalChatLine[] }
+  | { t: 'gchatLine'; line: GlobalChatLine }
   | { t: 'pong' }
   | { t: 'rematch'; votes: number[]; humans: number[]; deadline: number; cancelled?: boolean }   // who has said yes (seats), who is asked (seats), when the offer ends
   | { t: 'rematchTo'; code: string }          // everyone said yes: sit down at this new private table (your old seat is held for you)

@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { exportAll, listRecords } from './storage';
 import { setWalletOn, topBalances, walletOn } from './wallet';
 import type { Account } from './accounts';
-import { ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
+import { sharedIpGroups, ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
 import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
@@ -38,7 +38,7 @@ const acctId = (id: unknown) => String(id ?? '').slice(0, 64);
 export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}) {
   if (!adminEnabled) return json(res, 404, { error: 'not found' });
   const p = url.pathname;
-  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/review', '/api/admin/chat'].includes(p))
+  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/review', '/api/admin/chat'].includes(p))
     || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
   if (!known) return json(res, 404, { error: 'not found' });
   const f = fails.get(ip);
@@ -95,6 +95,11 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     return json(res, 200, { rows });
   }
   if (p === '/api/admin/review') return json(res, 200, reviewReport(accounts));
+  if (p === '/api/admin/ips') {   // accounts that connect from the same internet address (a household is normal; this only lists, it never acts)
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const groups = sharedIpGroups().slice(0, 100).map((g) => ({ ip: g.ip, accounts: g.accounts.map((x) => ({ id: x.id, name: byId.get(x.id)?.name ?? '(deleted)', last: x.at, banned: isBanned(x.id), muted: isMuted(x.id) })) }));
+    return json(res, 200, { rows: groups });
+  }
   if (p === '/api/admin/muted') return json(res, 200, { rows: listMuted() });
   if (p === '/api/admin/bans') return json(res, 200, { rows: listBans() });
   if (p === '/api/admin/reports') return json(res, 200, { rows: listReports().map((r) => ({ ...r, targetBanned: isBanned(r.targetId), targetMuted: isMuted(r.targetId) })) });

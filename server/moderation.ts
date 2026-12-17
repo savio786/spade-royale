@@ -4,7 +4,7 @@ import { loadJSON, saveJSON } from './storage';
 export interface Ban { name: string; reason: string; at: number; email?: string }
 export interface Report { n: number; at: number; byId: string; byName: string; targetId: string; targetName: string; reason: string; note: string }
 export interface Mute { name: string; reason: string; at: number; auto?: boolean; until?: number }   // until: when a timed mute ends (none = stays until the owner turns the chat back on)
-interface Store { bans: Record<string, Ban>; bannedEmails: Record<string, true>; reports: Report[]; nextReport: number; muted: Record<string, Mute>; muteLevel?: Record<string, { n: number; at: number }>; devices: Record<string, string>; bannedDevices: Record<string, true> }
+interface Store { bans: Record<string, Ban>; bannedEmails: Record<string, true>; reports: Report[]; nextReport: number; muted: Record<string, Mute>; ips?: Record<string, { ip: string; at: number }[]>; muteLevel?: Record<string, { n: number; at: number }>; devices: Record<string, string>; bannedDevices: Record<string, true> }
 
 let store: Store = { bans: {}, bannedEmails: {}, reports: [], nextReport: 1, muted: {}, devices: {}, bannedDevices: {} };
 export async function initModeration() { store = { ...store, ...(await loadJSON<Store>('moderation', store)) }; if (!store.muted) store.muted = {}; if (!store.devices) store.devices = {}; if (!store.bannedDevices) store.bannedDevices = {}; }
@@ -124,6 +124,31 @@ export const isDeviceBanned = (dev: string) => !!dev && !!store.bannedDevices[de
 /** Account deletion: drop the chat mute and the device link. The suspension itself (name, email, reason) is kept so it cannot be dodged by deleting. */
 export function forget(id: string) {
   delete store.muted[id];
+  if (store.ips) delete store.ips[id];
   if (!store.bans[id]) delete store.devices[id];
   save();
+}
+
+// ---- internet addresses (owner's eyes only): which accounts connect from the same address ----
+// Used for nothing automatic. Several people in one home share an address and may play together, so this never separates or blocks anyone.
+// An address is kept 30 days after its last use, at most 4 per account, and is shown only in the owner page.
+const IP_KEEP_MS = 30 * 24 * 3600_000;
+const IP_PER_ACCOUNT = 4;
+export function noteIp(id: string, ip: string) {
+  ip = String(ip || '').slice(0, 64);
+  if (!id || !ip || ip === 'undefined') return;
+  const now = Date.now();
+  store.ips ??= {};
+  const list = (store.ips[id] ?? []).filter((x) => now - x.at < IP_KEEP_MS);
+  const mine = list.find((x) => x.ip === ip);
+  if (mine) { if (now - mine.at < 3600_000) { store.ips[id] = list; return; } mine.at = now; }   // saved at most once an hour per address
+  else list.push({ ip, at: now });
+  store.ips[id] = list.sort((a, b) => b.at - a.at).slice(0, IP_PER_ACCOUNT);
+  save();
+}
+/** Addresses used by two or more accounts in the last 30 days, with who and when. */
+export function sharedIpGroups() {
+  const now = Date.now(), by = new Map<string, { id: string; at: number }[]>();
+  for (const [id, list] of Object.entries(store.ips ?? {})) for (const x of list) if (now - x.at < IP_KEEP_MS) by.set(x.ip, [...(by.get(x.ip) ?? []), { id, at: x.at }]);
+  return [...by.entries()].filter(([, v]) => v.length > 1).map(([ip, accounts]) => ({ ip, accounts: accounts.sort((a, b) => b.at - a.at) })).sort((a, b) => b.accounts[0].at - a.accounts[0].at);
 }

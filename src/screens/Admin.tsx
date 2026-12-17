@@ -7,7 +7,8 @@ interface Data { total: number; withEmail: number; byKind: Record<string, number
 interface Rep { n: number; at: number; byName: string; targetId: string; targetName: string; reason: string; note: string; targetBanned: boolean; targetMuted?: boolean }
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'suspended' | 'stats' | 'coins';
+interface IpGroup { ip: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
@@ -40,6 +41,7 @@ export function AdminPage() {
   const [reports, setReports] = useState<Rep[]>([]);
   const [bans, setBans] = useState<BanRow[]>([]);
   const [mutes, setMutes] = useState<MuteRow[]>([]);
+  const [ips, setIps] = useState<IpGroup[]>([]);
   const [reason, setReason] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
@@ -70,6 +72,7 @@ export function AdminPage() {
       if (t === 'review') setReview(await call('/api/admin/review'));
       if (t === 'chat') setChatRows(((await call('/api/admin/chat')) as { rows: ChatRow[] }).rows);
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
+      if (t === 'ips') setIps(((await call('/api/admin/ips')) as { rows: IpGroup[] }).rows);
       if (t === 'suspended') setBans(((await call('/api/admin/bans')) as { rows: BanRow[] }).rows);
       setAuthed(true);
     } catch (e) { setErr((e as Error).message); if (!authed) setAuthed(false); }
@@ -134,7 +137,7 @@ export function AdminPage() {
         ) : (
           <>
             <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins']] as [Tab, string][]).map(([t, l]) => (
+              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins']] as [Tab, string][]).map(([t, l]) => (
                 <button key={t} className={`pill small-pill ${tab === t ? 'gold' : ''}`} onClick={() => go(t)}>{l}</button>
               ))}
               <button className="pill small-pill" onClick={() => void refresh()}>Refresh</button>
@@ -266,6 +269,17 @@ export function AdminPage() {
                 <tbody>{mutes.map((m) => (
                   <tr key={m.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}><b>{m.name}</b>{m.auto ? <><br /><small style={{ opacity: .7 }}>automatic</small></> : null}{m.until ? <><br /><small style={{ opacity: .7 }}>back on {new Date(m.until).toLocaleString()}</small></> : null}</td><td style={td}>{m.reason || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(m.at)}</td>
                     <td style={td}><button className="pill small-pill" onClick={() => void act('/api/admin/unmute', { id: m.id }, `${m.name} has their chat back.`)}>Give chat back</button></td></tr>
+                ))}</tbody></table></div>
+            </>)}
+
+            {tab === 'ips' && (<>
+              <p>Accounts that connected from the same internet address in the last 30 days. Families and roommates share an address and may play together, so this is only a list to look at: nobody is blocked or kept apart because of it. It is most useful when a suspended person's address shows up next to a new account. Addresses are kept for 30 days and shown only here.</p>
+              {ips.length === 0 && <p style={{ opacity: .7 }}>No two accounts share an address right now.</p>}
+              <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
+                <tbody>{ips.map((g) => (
+                  <tr key={g.ip} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: g.accounts.some((a) => a.banned) ? 'rgba(255,90,90,.12)' : undefined }}>
+                    <td style={td}><small style={{ opacity: .7 }}>{g.ip}</small>{g.accounts.some((a) => a.banned) ? <><br /><b style={{ color: '#ff8a8a' }}>includes a suspended account</b></> : null}</td>
+                    <td style={td}>{g.accounts.map((a) => <div key={a.id}><b>{a.name}</b>{a.banned ? ' (suspended)' : a.muted ? ' (chat off)' : ''} <small style={{ opacity: .7 }}>last seen {new Date(a.last).toLocaleDateString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 

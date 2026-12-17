@@ -2533,3 +2533,4 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .login-play { margin-top: 10px; padding: 10px 22px 10px 16px; border-radius: 14px; }
 .login-play span { font-size: 24px; }
 .login-play small { font-size: 13px; }
+.ol-chat { flex: none; }

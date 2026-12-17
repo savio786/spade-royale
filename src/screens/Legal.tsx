@@ -37,7 +37,7 @@ function Privacy() {
       <li><b>Reports and suspensions:</b> if you report a player (from their profile card), we keep your report, your player name and the reason so the owner can review it. If an account is suspended for breaking the rules, we keep its name, email and the reason so it cannot simply return.</li>
       <li><b>Purchases:</b> when you buy coins or a Chat Pass, payment is handled by Stripe (or by Google Play / the App Store in the mobile apps). We receive a record of what you bought, not your full card details.</li>
       <li><b>Anonymous usage counts:</b> simple counts of things like opening the game, finishing the tutorial or using a rematch, linked to a random ID rather than your name or email, so we can see what helps players. Nothing is recorded about what you do in a hand, and we skip this if your browser sends Do Not Track.</li>
-      <li><b>Technical data:</b> basic server logs (such as IP address and time of request) used to keep the service running and to prevent abuse.</li>
+      <li><b>Technical data:</b> basic server logs (such as IP address and time of request) used to keep the service running and to prevent abuse. The game server also remembers the internet address an account connects from for up to 30 days; only the owner can see it, and it is used to look into cheating or a suspended person returning, never for advertising.</li>
     </ul>
     <h2>How we use it</h2>
     <p>To run games and leaderboards, keep your progress, deliver purchases, prevent cheating and abuse, and fix problems. We do not sell your personal information and we do not show third-party advertising.</p>

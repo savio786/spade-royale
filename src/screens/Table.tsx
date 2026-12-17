@@ -889,15 +889,21 @@ function GameOver({ st, practice, onReview, rematch, onRematch, onLobby, onAgain
   );
 }
 
-function ChatPanel({ view, me, onClose, onSend }: { view: CtlView; me: number; onClose: () => void; onSend: (t: string) => void }) {
+/** One line of the lobby-wide chat (the same panel is used for the table chat and for the lobby chat). */
+export interface ChatLine { id: number; name: string; avatar: string; pid: string; text: string; mine: boolean }
+export function ChatPanel({ view, me, onClose, onSend, lines, title }: { view: CtlView | null; me: number; onClose: () => void; onSend: (t: string) => void; lines?: ChatLine[]; title?: string }) {
   const [text, setText] = useState('');
   const p = useProfile();
   const unlocked = canChat(p);
   const pass = chatPassLabel(p);
   const chatOn = !p.settings.chatOff;
   const ownKeys = useOwnKeyboard();
-  const seatOf = (i: number) => view.snap?.state.seats[i];
-  const msgs = (view.snap?.chat ?? []).filter((m) => !m.system && !m.text.startsWith('🎁:') && (chatOn || m.seat === me) && !isMutedId(p, seatOf(m.seat)?.id)).slice(-40);
+  const seatOf = (i: number) => view?.snap?.state.seats[i];
+  type Row = { id: number; name: string; avatar: string; pid: string | undefined; mine: boolean; text: string; human: boolean };
+  const msgs: Row[] = lines
+    ? lines.filter((m) => (chatOn || m.mine) && !isMutedId(p, m.pid)).slice(-60).map((m) => ({ ...m, human: !m.mine }))
+    : (view?.snap?.chat ?? []).filter((m) => !m.system && !m.text.startsWith('🎁:') && (chatOn || m.seat === me) && !isMutedId(p, seatOf(m.seat)?.id)).slice(-40)
+      .map((m) => ({ id: m.id, name: m.name, avatar: seatOf(m.seat)?.avatar ?? 'a1', pid: seatOf(m.seat)?.id, mine: m.seat === me, text: m.text, human: m.seat !== me && !!seatOf(m.seat) && !seatOf(m.seat)!.bot }));
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -905,7 +911,7 @@ function ChatPanel({ view, me, onClose, onSend }: { view: CtlView; me: number; o
   // the box stays open after sending so the player sees their message and the replies; BACK closes it
   const send = (t: string) => { if (t.trim()) { onSend(t); sfx.click(); } };
   return (
-    <div className={`chat-overlay ${ownKeys ? 'own-keys' : ''}`} role="dialog" aria-label={tr("Table chat")}>
+    <div className={`chat-overlay ${ownKeys ? 'own-keys' : ''}`} role="dialog" aria-label={title ?? tr("Table chat")}>
       <div className="chat-dim" onClick={onClose} />
       {reportId && <ReportDialog id={reportId} onClose={() => setReportId(null)} />}
       <aside className="chat-phrases">
@@ -915,19 +921,19 @@ function ChatPanel({ view, me, onClose, onSend }: { view: CtlView; me: number; o
         <button className="chat-back" onClick={() => { sfx.click(); onClose(); }}>{tr("BACK")}</button>
       </aside>
       <div className="chat-mid">
-      <div className="chat-log" ref={logRef} aria-live="polite" aria-label={tr("Messages at this table")}>
+      <div className="chat-log" ref={logRef} aria-live="polite" aria-label={lines ? tr("Messages in the lobby") : tr("Messages at this table")}>
         {msgs.length === 0 && <div className="cl-empty-wrap"><img className="cl-empty-img" src="/ui/chat-bubbles.webp" alt="" aria-hidden="true" draggable={false} /><p className="cl-empty">{tr("No messages yet. Tap a phrase or an emoji to say something.")}</p></div>}
         {msgs.map((m) => (
-          <div key={m.id} className={`cl-line ${m.seat === me ? 'mine' : ''}`}>
-            <Avatar k={view.snap?.state.seats[m.seat]?.avatar ?? 'a1'} size={44} />
+          <div key={m.id} className={`cl-line ${m.mine ? 'mine' : ''}`}>
+            <Avatar k={m.avatar} size={44} />
             <span className="cl-body"><b className="cl-name">{m.name}:</b> <span className="cl-text">{m.text}</span></span>
-            {m.seat !== me && seatOf(m.seat) && !seatOf(m.seat)!.bot && (
+            {m.human && m.pid && (
               <span className="cl-more">
                 <button className="cl-dots" aria-label={tr('Mute or report {n}', { n: m.name })} onClick={() => { sfx.click(); setMenuFor(menuFor === m.id ? null : m.id); }}>⋯</button>
                 {menuFor === m.id && (
                   <span className="cl-menu" role="menu">
-                    <button role="menuitem" onClick={() => { sfx.click(); mutePlayer(seatOf(m.seat)!.id, m.name); setMenuFor(null); toast(tr('{n} is muted. You can undo this in Settings.', { n: m.name })); }}>{tr('Mute {n}', { n: m.name })}</button>
-                    {p.guestKey && <button role="menuitem" onClick={() => { sfx.click(); setReportId(seatOf(m.seat)!.id); setMenuFor(null); }}>{tr('Report {n}', { n: m.name })}</button>}
+                    <button role="menuitem" onClick={() => { sfx.click(); mutePlayer(m.pid!, m.name); setMenuFor(null); toast(tr('{n} is muted. You can undo this in Settings.', { n: m.name })); }}>{tr('Mute {n}', { n: m.name })}</button>
+                    {p.guestKey && <button role="menuitem" onClick={() => { sfx.click(); setReportId(m.pid!); setMenuFor(null); }}>{tr('Report {n}', { n: m.name })}</button>}
                   </span>
                 )}
               </span>

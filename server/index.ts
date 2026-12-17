@@ -7,7 +7,7 @@ import { readFileSync, existsSync, statSync } from 'fs';
 import { join, extname, normalize } from 'path';
 import { TableRuntime } from '../shared/runtime';
 import { isFreeChat } from '../shared/chat';
-import type { ClientMsg, PlayerHello, ServerMsg, TableSummary } from '../shared/protocol';
+import type { ClientMsg, GlobalChatLine, PlayerHello, ServerMsg, TableSummary } from '../shared/protocol';
 import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
 import { initAudit, noteWin } from './audit';
@@ -22,7 +22,7 @@ import { adminApi } from './admin';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
-import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, noteDevice, sameDevice, strike, strikeCount } from './moderation';
+import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
 import { claim, createCheckout, handleWebhook, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
@@ -104,7 +104,11 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
   })().catch((e) => console.error('wallet payout', e));
 }
 /** verified = the connection proved it owns the account (key), which friends need; auth = that check in progress */
-interface Client { watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
+interface Client { ip?: string; gchat?: boolean; gchatAt?: number[]; watching?: { room: Room; unsub: () => void }; ws: WebSocket; player: PlayerHello | null; room: Room | null; unsub: (() => void) | null; verified: boolean; auth: Promise<void> | null; fops: number[]; gifts: number[]; chats: number[]; seating?: boolean }
+
+// ---- lobby-wide chat: one shared room for everyone who has it open (the last 60 lines are kept in memory only) ----
+const gchatLog: GlobalChatLine[] = [];
+let gchatSeq = 0;
 
 const healthLogs = new WeakMap<object, number>();   // how many health lines a connection has logged (capped)
 const rooms = new Map<string, Room>();
@@ -372,6 +376,7 @@ function handle(c: Client, m: ClientMsg) {
       if (isBanned(p.id)) { c.player = null; send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* already closed */ } }, 300); return; }
       c.player = p;
       c.verified = false;
+      if (c.ip) noteIp(p.id, c.ip);   // owner-only record: which accounts share an address
       guestName(p.id).then((n) => { if (n && c.player === p) p.name = n; if (c.player === p) touch(p); });
       // friends need proof that this connection owns the account: its secret key (never shared with other players)
       const key = String(m.key ?? '').slice(0, 80);
@@ -493,6 +498,39 @@ function handle(c: Client, m: ClientMsg) {
       if (!m.action || !['bid', 'play', 'reveal', 'ready'].includes(m.action.type)) return send(c, { t: 'error', message: 'Not allowed' });
       const err = c.room.rt.act(seat, m.action);
       if (err) send(c, { t: 'error', message: err });
+      return;
+    }
+    case 'gchatOpen': {
+      if (!c.player) return;
+      c.gchat = true;
+      return send(c, { t: 'gchatLog', lines: gchatLog });
+    }
+    case 'gchatClose': c.gchat = false; return;
+    case 'gchat': {
+      if (!c.player) return;
+      const pl = c.player;
+      if (isMuted(pl.id)) return send(c, { t: 'error', message: mutedMessage(pl.id) });
+      let said = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!said || said.startsWith('🎁:')) return;
+      // same rules as table chat: quick phrases and emoji are free, typing needs a Chat Pass
+      const allowed = isFreeChat(said) || hasChatPass(pl.id) || (!paymentsEnabled() && process.env.ALLOW_TEST_PURCHASES === '1' && !!pl.chat);
+      if (!allowed) return send(c, { t: 'error', message: 'Get a Chat Pass to type your own messages — quick phrases and emoji are free' });
+      const now = Date.now();
+      c.chats = c.chats.filter((t) => now - t < 10_000);
+      c.gchatAt = (c.gchatAt ?? []).filter((t) => now - t < 30_000);
+      if (c.chats.length >= 6 || c.gchatAt.length >= 8 || (c.gchatAt.length && now - c.gchatAt[c.gchatAt.length - 1] < 1500)) return send(c, { t: 'error', message: 'Slow down a little — too many messages at once' });
+      c.chats.push(now); c.gchatAt.push(now);
+      if (!isFreeChat(said)) {
+        const f = cleanChat(said);
+        if (f.flagged) {
+          said = f.text;
+          if (strike(pl.id, pl.name, String(m.text))) return send(c, { t: 'error', message: mutedMessage(pl.id) });
+          send(c, { t: 'error', message: `Warning ${strikeCount(pl.id)} of 2: please keep the chat friendly. Foul language is hidden, and the next time turns your chat off for a while.` });
+        }
+      }
+      const line: GlobalChatLine = { id: ++gchatSeq, at: now, pid: pl.id, name: pl.name, avatar: pl.avatar, text: said };
+      gchatLog.push(line); if (gchatLog.length > 60) gchatLog.shift();
+      for (const o of clients) if (o.gchat && o.player && !isBanned(o.player.id)) send(o, { t: 'gchatLine', line });
       return;
     }
     case 'chat': {
@@ -862,8 +900,8 @@ const http = createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server: http, path: '/ws' });
-wss.on('connection', (ws) => {
-  const c: Client = { ws, player: null, room: null, unsub: null, verified: false, auth: null, fops: [], gifts: [], chats: [] };
+wss.on('connection', (ws, req) => {
+  const c: Client = { ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), ws, player: null, room: null, unsub: null, verified: false, auth: null, fops: [], gifts: [], chats: [] };
   clients.add(c);
   ws.on('message', (raw) => {
     try { handle(c, JSON.parse(String(raw))); } catch (e) { send(c, { t: 'error', message: 'Bad message' }); }

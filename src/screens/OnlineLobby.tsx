@@ -1,11 +1,13 @@
 import { t as tr } from '../lib/i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Coin, Icon } from '../components/ui';
 import { TableShape } from '../components/TableShape';
-import { cityForBet, fmt, MAX_STEPS, MIN_STEPS, useProfile } from '../lib/profile';
+import { cityForBet, fmt, isMutedId, MAX_STEPS, MIN_STEPS, profile, useProfile } from '../lib/profile';
 import type { Mode } from '../../shared/engine';
 import { net, NetStatus } from '../lib/net';
 import type { TableSummary } from '../../shared/protocol';
+import { ChatPanel, type ChatLine } from './Table';
+import { toast } from '../lib/toast';
 import { sfx } from '../lib/sound';
 import { store } from '../lib/payments';
 import { highRoller, highRollerTheme, themeById, themeVars } from '../lib/themes';
@@ -30,6 +32,28 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
   const [online, setOnline] = useState<OnlineCounts | null>(null);
 
   useEffect(() => net.onStatus(setStatus), []);
+
+  // lobby-wide chat: everyone standing in the lobby can read and answer
+  const [chatOpen, setChatOpen] = useState(false);
+  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [unread, setUnread] = useState(0);
+  const chatShown = useRef(false);
+  useEffect(() => { chatShown.current = chatOpen; if (chatOpen) setUnread(0); }, [chatOpen]);
+  useEffect(() => {
+    const mineId = () => profile.get().id;
+    const conv = (l: { id: number; pid: string; name: string; avatar: string; text: string }): ChatLine => ({ id: l.id, pid: l.pid, name: l.name, avatar: l.avatar, text: l.text, mine: l.pid === mineId() });
+    const off = net.on((m) => {
+      if (m.t === 'welcome') net.send({ t: 'gchatOpen' });   // after a reconnect: ask for the room again
+      if (m.t === 'gchatLog') setLines(m.lines.map(conv));
+      if (m.t === 'gchatLine') {
+        setLines((old) => [...old.filter((x) => x.id !== m.line.id), conv(m.line)].slice(-60));
+        if (m.line.pid !== mineId() && !chatShown.current && !isMutedId(profile.get(), m.line.pid)) setUnread((u) => u + 1);
+      }
+      if (m.t === 'error' && chatShown.current) toast(m.message);
+    });
+    net.send({ t: 'gchatOpen' });
+    return () => { off(); net.send({ t: 'gchatClose' }); };
+  }, []);
   useEffect(() => {
     const off = net.on((m) => { if (m.t === 'tables') { setLive(m.tables); setOnline(m.online); } if (m.t === 'welcome') setOnline(m.online); });
     net.send({ t: 'list' });
@@ -85,6 +109,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
               <button aria-label={tr("Next maximum")} onClick={() => setMaxF(cycle(MAX_STEPS, maxF, 1))}><Icon name="plus" size={16} /></button></div>
           </div>
         </div>
+        <button className="round-ui ol-chat" onClick={() => { sfx.click(); setChatOpen(true); }} aria-label={tr("Open lobby chat")}><Icon name="chat" size={26} />{unread > 0 && <span className="badge">{unread > 9 ? "9+" : unread}</span>}</button>
         <div className="coins-pill small"><Coin size={26} /><span className="coins-num">{fmt(p.coins)}</span></div>
       </header>
 
@@ -112,6 +137,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
         )}
       </div>
 
+      {chatOpen && <ChatPanel view={null} me={-1} lines={lines} title={tr("Lobby chat")} onClose={() => setChatOpen(false)} onSend={(t) => net.send({ t: 'gchat', text: t })} />}
       {creating === 'pick' && (
         <RoomTypeModal title={tr("CHOOSE YOUR TABLE")} online={status === 'online' ? online : null} onClose={() => setCreating(null)} onPick={(m) => { setMode(m); setCreating(m); }} />
       )}
