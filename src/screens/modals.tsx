@@ -213,7 +213,7 @@ export function StoreModal({ onClose, tab: initialTab = 'coins', need }: { onClo
             <div key={k.id} className={`pack ${covers ? 'covers' : ''}`}>
               {k.tag && <span className="pack-tag">{k.tag}</span>}
               <div className="pack-coins">{k.kind === 'coins' ? <Coin size={40} /> : <Icon name="chat" size={40} />}</div>
-              <div className="pack-amt">{k.kind === 'coins' ? fmt(k.coins!) : k.chatDays === 0 ? 'Lifetime' : `${k.chatDays} day${k.chatDays === 1 ? '' : 's'}`}</div>
+              <div className="pack-amt">{k.kind === 'coins' ? fmt(k.coins!) : k.chatDays === 0 ? 'Lifetime' : k.chatDays! >= 60 && k.chatDays! % 30 === 0 ? `${k.chatDays! / 30} months` : `${k.chatDays} day${k.chatDays === 1 ? '' : 's'}`}</div>
               {bonus > 0 && <div className="pack-bonus">+{fmt(bonus)} VIP bonus</div>}
               {k.kind === 'chat' && <div className="pack-bonus">{k.chatDays === 0 ? 'Chat forever' : 'Unlimited messages'}</div>}
               <Pill color="green" disabled={busy !== null || appOff} onClick={() => purchase(k.id)}>{appOff ? 'Soon' : busy === k.id ? 'Opening…' : priceLabel(k.priceCents)}</Pill>

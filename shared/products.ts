@@ -6,7 +6,7 @@ export interface Product {
   name: string;
   priceCents: number;
   coins?: number;      // coin packs
-  chatDays?: number;   // chat passes (0 = lifetime)
+  chatDays?: number;   // chat passes (0 = lifetime; no product sells it now, but passes bought earlier stay lifetime)
   vipDays?: number;    // VIP Club membership
   tag?: string;
 }
@@ -20,7 +20,7 @@ export const PRODUCTS: Product[] = [
   { id: 'coins_8m', kind: 'coins', name: '8,000,000 coins', priceCents: 9999, coins: 8_000_000 },
   { id: 'chat_1d', kind: 'chat', name: 'Chat Pass — 1 day', priceCents: 99, chatDays: 1 },
   { id: 'chat_30d', kind: 'chat', name: 'Chat Pass — 30 days', priceCents: 299, chatDays: 30, tag: 'Popular' },
-  { id: 'chat_life', kind: 'chat', name: 'Chat Pass — lifetime', priceCents: 999, chatDays: 0, tag: 'Best value' },
+  { id: 'chat_180d', kind: 'chat', name: 'Chat Pass — 6 months', priceCents: 999, chatDays: 180, tag: 'Best value' },
   { id: 'vip_30d', kind: 'vip', name: 'VIP Club — 30 days', priceCents: 199, vipDays: 30 },
   { id: 'vip_90d', kind: 'vip', name: 'VIP Club — 90 days', priceCents: 399, vipDays: 90, tag: 'Popular' },
   { id: 'vip_180d', kind: 'vip', name: 'VIP Club — 180 days', priceCents: 699, vipDays: 180 },
