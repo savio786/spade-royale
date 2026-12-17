@@ -79,11 +79,20 @@ export const refundEscrow = (id: string): Promise<number | null> => alone(id, as
 /** The game is over, or the player walked out of a game that had started: the bet is spent. */
 export const settleEscrow = (id: string) => alone(id, async () => { mine.delete(id); await deleteRecord(`escrow-${id}`).catch(() => undefined); });
 /** Server shutting down: give back every bet this run is holding, and pay nothing more. */
-export async function refundAllMine(): Promise<string[]> {
+export async function refundAllMine(except: Set<string> = new Set()): Promise<string[]> {
   closing = true;
-  const ids = [...mine.keys()];
+  const ids = [...mine.keys()].filter((id) => !except.has(id));   // bets of games that move to the next server run stay held
   await Promise.allSettled(ids.map((id) => refundEscrow(id)));
   return ids;
+}
+/** A game carried over from the previous server run: its held bets now belong to this run (and are no longer swept back as leftovers). */
+export async function adoptEscrows(ids: string[], bet: number, tableId: string) {
+  for (const id of ids) await alone(id, async () => {
+    const e = await getRecord<Escrow>(`escrow-${id}`).catch(() => null);
+    mine.set(id, e?.bet ?? bet);
+    checkedOld.add(id);
+    await putRecord(`escrow-${id}`, { id, bet: e?.bet ?? bet, tableId, ts: Date.now(), boot: BOOT } satisfies Escrow);
+  });
 }
 async function sweepEscrows() {
   const old = (await listRecords<Escrow>('escrow-')).filter((e) => e && e.boot !== BOOT && Date.now() - e.ts > 120_000);

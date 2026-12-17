@@ -14,7 +14,7 @@ import { initAudit, noteWin } from './audit';
 import { deleteRecord, getRecord, putRecord, storageKind } from './storage';
 import { createHash } from 'crypto';
 import { productById } from '../shared/products';
-import { addCoins, balanceOf, earn, ensureWallet, escrowBet, initWallet, refundAllMine, refundEscrow, settleEscrow, spend, takeUpTo, walletClosing, walletOn } from './wallet';
+import { addCoins, balanceOf, earn, ensureWallet, escrowBet, initWallet, adoptEscrows, refundAllMine, refundEscrow, settleEscrow, spend, takeUpTo, walletClosing, walletOn } from './wallet';
 import { checkName, createGuest, guestName, loadAccount, savedCoins, renameAccount, restoreByCode, saveProgress, verifyKey } from './accounts';
 import * as friends from './friends';
 import { AuthError, authConfig, changePassword, facebookSignIn, forgotPassword, googleSignIn, resetPassword, signIn, signUp } from './auth';
@@ -186,8 +186,9 @@ function makeCode() {
   return c;
 }
 
-function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean): Room {
-  const id = `t${++roomSeq}`;
+function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean, restore?: { id: string; code: string | null }): Room {
+  let id = restore?.id ?? `t${++roomSeq}`;
+  while (!restore && rooms.has(id)) id = `t${++roomSeq}`;   // tables carried over from the previous server run keep their numbers
   const rt = new TableRuntime({ ...settings, isPrivate }, {
     hostId, botSpeed: Number(process.env.BOT_SPEED || 1), fillBotsAfterMs: isPrivate ? null : PUBLIC_FILL_MS, turnTimeoutMs: TURN_MS, bidTimeoutMs: BID_MS, maxMissedTurns: MAX_MISSED,
     onInactive: (_seat, playerId) => {
@@ -197,7 +198,7 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean)
       }
     },
   });
-  const room: Room = { id, code: isPrivate ? makeCode() : null, hostId, rt, clients: new Set(), createdAt: Date.now() };
+  const room: Room = { id, code: restore ? restore.code : isPrivate ? makeCode() : null, hostId, rt, clients: new Set(), createdAt: Date.now() };
   rooms.set(id, room);
   rt.onGameOver = (g) => {
     // credit real winners on the weekly leaderboard (server-authoritative for online games)
@@ -277,16 +278,84 @@ function dropped(c: Client) {
   const phase = r?.rt.g.phase;
   if (!r || !id || phase === 'waiting' || phase === 'gameOver') return leave(c, false);
   c.unsub?.(); c.unsub = null; r.clients.delete(c); c.room = null;
+  armAway(r, id, REJOIN_MS);
+}
+/** Hold a player's seat for `ms` while their connection is away; after that a computer player takes it. */
+function armAway(r: Room, id: string, ms: number) {
   r.away ??= new Map();
   clearTimeout(r.away.get(id));
   r.away.set(id, setTimeout(() => {
     r.away?.delete(id);
     if (![...r.clients].some((x) => x.player?.id === id)) { if (inProgress(r)) { forfeit(id, r.id); forfeitBoards(r, id); } walletLeave(r, id); r.rt.removeHuman(id); if (r.rt.humanCount() === 0) closeRoom(r); }
-  }, REJOIN_MS));
+  }, ms));
+}
+
+// ---- restarts for an update: games in progress are saved when the old server is told to stop, and carried on by the new one ----
+const HANDOFF = 'handoff';
+const HANDOFF_WINDOW_MS = 40_000;   // the new server waits this long for the old one's saved games (people reconnecting wait for it too)
+const BOOT_AT = Date.now();
+const BOOT_ID = `${BOOT_AT.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+let handoffDone = false;
+let draining = false;   // this server is stopping: nothing more is accepted (what was saved must stay what the new server carries on from)
+interface SavedRoom { id: string; code: string | null; hostId: string; removed: string[]; reported: string[]; paid: string[]; createdAt: number; humans: string[]; st: ReturnType<TableRuntime['exportState']> }
+interface Handoff { at: number; boot: string; rooms: SavedRoom[] }
+
+/** Save every game that is being played. Returns the ids of the players whose held bet moves on with their game. */
+async function saveHandoff(): Promise<Set<string>> {
+  const kept = new Set<string>();
+  const list: SavedRoom[] = [];
+  for (const r of rooms.values()) {
+    const ph = r.rt.g.phase;
+    if (ph === 'waiting' || ph === 'gameOver') continue;
+    const humans = r.rt.g.seats.filter((x) => x && !x.bot).map((x) => x!.id);
+    if (!humans.length) continue;
+    list.push({ id: r.id, code: r.code, hostId: r.hostId, removed: [...(r.removed ?? [])], reported: [...(r.reported ?? [])], paid: [...(r.paid ?? [])], createdAt: r.createdAt, humans, st: r.rt.exportState() });
+    for (const id of r.paid ?? []) kept.add(id);
+  }
+  if (!list.length) return kept;
+  await putRecord(HANDOFF, { at: Date.now(), boot: BOOT_ID, rooms: list } satisfies Handoff);
+  return kept;
+}
+
+/** The first seconds of a new server run: pick up the games the old server saved. */
+function startHandoffWatch() {
+  const tick = async () => {
+    if (handoffDone) return;
+    try {
+      const h = await getRecord<Handoff>(HANDOFF);
+      if (h && h.boot !== BOOT_ID && Date.now() - h.at < 120_000) {
+        await deleteRecord(HANDOFF);
+        await restoreRooms(h);
+        handoffDone = true;
+        return;
+      }
+    } catch (e) { console.error('handoff', e); }
+    if (Date.now() - BOOT_AT > HANDOFF_WINDOW_MS) { handoffDone = true; return; }
+    setTimeout(() => void tick(), 600);
+  };
+  void tick();
+}
+async function restoreRooms(h: Handoff) {
+  let n = 0;
+  for (const sr of h.rooms) {
+    try {
+      const st = sr.st;
+      if (rooms.has(sr.id)) { for (const id of sr.paid) await refundEscrow(id).catch(() => null); continue; }   // number already taken: end that game the old way (bets back)
+      const room = createRoom(st.g.settings, sr.hostId, !!st.g.settings.isPrivate, { id: sr.id, code: sr.code });
+      room.createdAt = sr.createdAt;
+      room.removed = new Set(sr.removed); room.reported = new Set(sr.reported);
+      if (sr.paid.length) { room.paid = new Set(sr.paid); await adoptEscrows(sr.paid, st.g.settings.bet, room.id); }
+      for (const id of sr.humans) armAway(room, id, REJOIN_MS + 30_000);   // everyone is reconnecting: a little longer than usual
+      room.rt.importState(st);
+      n++;
+    } catch (e) { console.error('restore room', sr.id, e); }
+  }
+  if (n) console.log(`handoff: carried on ${n} game(s) from the previous server run`);
 }
 
 /** A returning player takes their seat back. */
-function rejoin(c: Client, tableId: string) {
+function rejoin(c: Client, tableId: string, tries = 0) {
+  if (!handoffDone && !rooms.has(String(tableId)) && tries < 80) { setTimeout(() => { if (c.ws.readyState === WebSocket.OPEN) rejoin(c, tableId, tries + 1); }, 500); return; }   // the new server may still be picking up the old one's games
   const r = rooms.get(String(tableId)), id = c.player?.id;
   const seat = r && id ? r.rt.g.seats.findIndex((s) => s?.id === id && !s.bot) : -1;
   if (!r || !id || seat < 0) return send(c, { t: 'tableGone', forfeit: !!id && forfeits.has(`${id}:${String(tableId)}`) });
@@ -370,6 +439,7 @@ function leave(c: Client, notify = true) {
 }
 
 function handle(c: Client, m: ClientMsg) {
+  if (draining && (m.t === 'act' || m.t === 'chat' || m.t === 'gift' || m.t === 'remove' || m.t === 'fillBots')) return;
   switch (m.t) {
     case 'hello': {
       const prevId = c.player?.id;
@@ -918,15 +988,23 @@ wss.on('connection', (ws, req) => {
 });
 
 // Render stops the old server when a new version goes live: warn everyone first.
-process.on('SIGTERM', () => {
-  for (const c of clients) send(c, { t: 'notice', message: c.room && c.room.rt.g.phase !== 'waiting' ? 'The game server is restarting for an update. This game will end and your bet will be refunded.' : 'The game server is restarting for an update — back in a moment.' });
-  // server-side coins: every bet that is being held goes back (the games end with this server)
-  const refunds = refundAllMine().then((ids) => ids.forEach((id) => void balanceOf(id).then((n) => pushWallet(id, n)).catch(() => {}))).catch(() => {});
+process.on('SIGTERM', () => { void shutdown(); });
+async function shutdown() {
+  // 1) save the games in progress so the new server can carry them on (if that fails, they end the old way and the bets go back)
+  draining = true;
+  let kept = new Set<string>(), saved = false;
+  try { kept = await Promise.race([saveHandoff(), new Promise<Set<string>>((_, rej) => setTimeout(() => rej(new Error('handoff save timed out')), 4000))]); saved = kept.size > 0 || [...rooms.values()].some((r) => inProgress(r)); } catch (e) { console.error('handoff save failed; games end', e); kept = new Set(); draining = false; }
+  const carried = (r: Room | null) => !!r && saved && inProgress(r);
+  for (const c of clients) send(c, { t: 'notice', message: carried(c.room) ? 'The game server is updating. Hold on a moment, your game carries on.' : c.room && c.room.rt.g.phase !== 'waiting' ? 'The game server is restarting for an update. This game will end and your bet will be refunded.' : 'The game server is restarting for an update — back in a moment.' });
+  if (saved) for (const r of rooms.values()) if (inProgress(r)) r.rt.destroy();   // nothing moves on this server any more
+  // 2) server-side coins: bets of games that move on stay held; every other held bet goes back
+  const refunds = refundAllMine(kept).then((ids) => ids.forEach((id) => void balanceOf(id).then((n) => pushWallet(id, n)).catch(() => {}))).catch(() => {});
   setTimeout(() => { void Promise.race([refunds, new Promise((r) => setTimeout(r, 4000))]).then(() => process.exit(0)); }, 1500);
-});
+}
 
 Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initAudit(), initWallet()]).then(() => {
   http.listen(PORT, () => console.log(`Spade Haven server on http://localhost:${PORT} (ws path /ws) · storage: ${storageKind}`));
+  startHandoffWatch();
 });
 
 // Render's free plan sleeps after 15 idle minutes; with KEEP_AWAKE=1 the server visits itself every 10 minutes.

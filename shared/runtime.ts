@@ -368,6 +368,17 @@ export class TableRuntime {
     });
   }
 
+  /** Everything needed to carry on this table's game on another server run (a restart for an update). Timers are not saved: they start again on restore. */
+  exportState() {
+    return { g: this.g, chat: this.chat.slice(-60), gifts: this.gifts, missed: this.missed, msgId: this.msgId, gameOverFired: this.gameOverFired };
+  }
+  importState(st: ReturnType<TableRuntime['exportState']>) {
+    this.g = st.g; this.chat = st.chat ?? []; this.gifts = st.gifts ?? [[], [], [], []]; this.missed = st.missed ?? [0, 0, 0, 0];
+    this.msgId = st.msgId ?? 0; this.gameOverFired = !!st.gameOverFired; this.chatterRound = this.g.round;
+    this.system('The game server was updated. Your game carries on.');
+    this.changed();
+  }
+
   destroy() {
     this.destroyed = true;
     if (this.timer) clearTimeout(this.timer);
