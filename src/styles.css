@@ -2539,4 +2539,4 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .login-play small { font-size: 13px; }
 .ol-chat { flex: none; }
 
-.typing-banner { margin: 6px 12px 0; padding: 8px 12px; border-radius: 12px; background: rgba(46, 204, 113, .18); border: 1px solid rgba(46, 204, 113, .55); color: #eafff2; font-weight: 700; font-size: 14px; text-align: center; }
+.typing-banner { position: absolute; top: 132px; left: 50%; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 92%; box-sizing: border-box; padding: 8px 18px; border-radius: 14px; background: rgba(20, 90, 50, .92); border: 2px solid rgba(46, 204, 113, .85); color: #eafff2; font-weight: 700; font-size: 18px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
