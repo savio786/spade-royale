@@ -35,7 +35,7 @@ const TURN_MS = Number(process.env.TURN_MS || 12000);
 const BID_MS = Number(process.env.BID_MS || 15000);   // bidding gets 15 s (playing a card stays 12 s)
 const MAX_MISSED = Number(process.env.MAX_MISSED_TURNS || 3);
 
-interface Room { id: string; code: string | null; hostId: string; removed?: Set<string>; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
+interface Room { id: string; code: string | null; hostId: string; removed?: Set<string>; reported?: Set<string>; rt: TableRuntime; clients: Set<Client>; createdAt: number; away?: Map<string, ReturnType<typeof setTimeout>>;
   /** game over: who has asked for / agreed to a rematch, and when the offer ends */
   rematch?: { votes: Set<string>; deadline: number; timer: ReturnType<typeof setTimeout>; done?: boolean };
   /** a rematch table: each person who said yes has their old seat held until they sit down */
@@ -483,6 +483,8 @@ function handle(c: Client, m: ClientMsg) {
       if (phase !== 'waiting' && phase !== 'gameOver') return send(c, { t: 'error', message: 'You can remove a player before a game starts or after it ends.' });
       const target = r.rt.g.seats[Number(m.seat)];
       if (!target || target.bot || target.id === c.player.id) return;
+      // only someone who has been reported at this table or whose chat the game turned off can be removed
+      if (!isMuted(target.id) && !r.reported?.has(target.id)) return send(c, { t: 'error', message: `You can remove a player once they have been reported at this table or muted. Tap ${target.name}'s picture to report them first.` });
       (r.removed ??= new Set()).add(target.id);
       for (const x of [...r.clients]) if (x.player?.id === target.id) { send(x, { t: 'kicked', reason: 'The owner of the table removed you.' }); leave(x, false); }
       if (r.away?.has(target.id)) { clearTimeout(r.away.get(target.id)); r.away.delete(target.id); }
@@ -803,6 +805,7 @@ async function reportPlayerApi(req: import('http').IncomingMessage, res: import(
       void sendMail(process.env.REPORT_EMAIL || 'spades@sedigitaltransformation.com', `Spade Haven report: ${tname} (${reason})`, text,
         `<p><b>${esc(me)}</b> reported <b>${esc(tname)}</b></p><p>Reason: ${esc(reason)}<br>Note: ${esc(note) || '(none)'}<br>Reported player id: ${esc(target)}</p><p>Review it in the admin tools (Reports).</p>`).catch(() => {});
     }
+    if (!err) for (const x of clients) if (x.player?.id === id && x.room?.rt.g.seats.some((q) => q?.id === target)) (x.room.reported ??= new Set()).add(target);   // reported by someone at the same table: its owner may now remove them
     return err ? json(res, 429, { error: err }) : json(res, 200, { ok: true });
   } catch (e) { console.error('report player', e); return json(res, 500, { error: 'Could not send the report right now.' }); }
 }
