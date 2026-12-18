@@ -11,6 +11,7 @@ import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
 import { reviewReport } from './review';
+import { searchChatLog } from './chatlog';
 import { recipients, sendAll, sendTest, status as mailStatus, mailConfigured } from './announce';
 import { chatAccessList, chatOpenWindow, grantChatDays, setChatOpen } from './payments';
 
@@ -39,7 +40,7 @@ const acctId = (id: unknown) => String(id ?? '').slice(0, 64);
 export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}, onClearChat: () => void = () => {}) {
   if (!adminEnabled) return json(res, 404, { error: 'not found' });
   const p = url.pathname;
-  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat'].includes(p))
+  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat', '/api/admin/chatlog'].includes(p))
     || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/clearchat', '/api/admin/announce', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
   if (!known) return json(res, 404, { error: 'not found' });
   const f = fails.get(ip);
@@ -102,6 +103,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     return json(res, 200, { rows: groups });
   }
   if (p === '/api/admin/announce' && req.method === 'GET') return json(res, 200, { recipients: (await recipients(accounts)).length, mailReady: mailConfigured(), status: mailStatus });
+  if (p === '/api/admin/chatlog') return json(res, 200, searchChatLog({ player: url.searchParams.get('player') ?? '', word: url.searchParams.get('word') ?? '', where: url.searchParams.get('where') ?? '' }));
   if (p === '/api/admin/muted') return json(res, 200, { rows: listMuted() });
   if (p === '/api/admin/bans') return json(res, 200, { rows: listBans() });
   if (p === '/api/admin/reports') return json(res, 200, { rows: listReports().map((r) => ({ ...r, targetBanned: isBanned(r.targetId), targetMuted: isMuted(r.targetId) })) });

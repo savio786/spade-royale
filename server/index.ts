@@ -8,6 +8,7 @@ import { join, extname, normalize } from 'path';
 import { TableRuntime } from '../shared/runtime';
 import { isFreeChat } from '../shared/chat';
 import { guardTyped } from './chatguard';
+import { initChatLog, logChat } from './chatlog';
 import type { ClientMsg, GlobalChatLine, PlayerHello, WhoRow, ServerMsg, TableSummary } from '../shared/protocol';
 import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
@@ -624,6 +625,7 @@ function handle(c: Client, m: ClientMsg) {
       c.chats.push(now); c.gchatAt.push(now);
       if (!isFreeChat(said)) {
         const f = cleanChat(said);
+        logChat({ id: pl.id, name: pl.name, where: 'lobby', text: said, hid: f.flagged || undefined });
         if (f.flagged) {
           said = f.text;
           if (strike(pl.id, pl.name, String(m.text))) return send(c, { t: 'error', message: mutedMessage(pl.id) });
@@ -659,6 +661,7 @@ function handle(c: Client, m: ClientMsg) {
         }
         said = g.text;
         const f = cleanChat(said);
+        logChat({ id: c.player.id, name: c.player.name, where: `table ${c.room.code ?? c.room.id}`, text: said, hid: f.flagged || undefined });
         if (f.flagged) {
           said = f.text;
           if (strike(c.player.id, c.player.name, String(m.text))) return send(c, { t: 'error', message: mutedMessage(c.player.id) });
@@ -1054,7 +1057,7 @@ async function shutdown() {
   setTimeout(() => { void Promise.race([refunds, new Promise((r) => setTimeout(r, 4000))]).then(() => process.exit(0)); }, 1500);
 }
 
-Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initAudit(), initWallet()]).then(() => {
+Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initChatLog(), initAudit(), initWallet()]).then(() => {
   http.listen(PORT, () => console.log(`Spade Haven server on http://localhost:${PORT} (ws path /ws) · storage: ${storageKind}`));
   startHandoffWatch();
 });

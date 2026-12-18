@@ -8,7 +8,7 @@ interface Rep { n: number; at: number; byName: string; targetId: string; targetN
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
 interface IpGroup { ip: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins' | 'announce';
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
@@ -47,6 +47,11 @@ export function AdminPage() {
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [chatRows, setChatRows] = useState<ChatRow[]>([]);
+  const [clRows, setClRows] = useState<{ at: number; id: string; name: string; where: string; text: string; hid?: boolean }[]>([]);
+  const [clInfo, setClInfo] = useState({ kept: 0, since: 0 });
+  const [clPlayer, setClPlayer] = useState('');
+  const [clWord, setClWord] = useState('');
+  const [clWhere, setClWhere] = useState('');
   const [ann, setAnn] = useState<{ recipients: number; mailReady: boolean; status: { running: boolean; total: number; sent: number; failed: number; subject: string } } | null>(null);
   const [annSubject, setAnnSubject] = useState('Free typing chat this weekend on Spade Haven');
   const [annBody, setAnnBody] = useState('Hi,\n\nThis weekend, from Friday 11:00 pm to Sunday 11:00 pm EST, everyone can type their own messages in the Spade Haven lobby chat and at the tables, free. No Chat Pass needed.\n\nOpen the game and tap the chat button to say hello. Please keep it friendly: foul language is hidden, and the report button is there if you need it.\n\nSee you at the tables!');
@@ -81,6 +86,7 @@ export function AdminPage() {
       if (t === 'stats') setStats(await call('/api/admin/analytics'));
       if (t === 'coins') setWallet(await call('/api/admin/wallet'));
       if (t === 'review') setReview(await call('/api/admin/review'));
+      if (t === 'chatlog') { const c = (await call(`/api/admin/chatlog?player=${encodeURIComponent(clPlayer)}&word=${encodeURIComponent(clWord)}&where=${encodeURIComponent(clWhere)}`)) as { rows: typeof clRows; kept: number; since: number }; setClRows(c.rows); setClInfo({ kept: c.kept, since: c.since }); }
       if (t === 'announce') setAnn(await call('/api/admin/announce'));
       if (t === 'chat') { const c = (await call('/api/admin/chat')) as { rows: ChatRow[]; open?: { from: number; until: number } | null }; setChatRows(c.rows); setChatOpen(c.open ?? null); }
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
@@ -150,7 +156,7 @@ export function AdminPage() {
         ) : (
           <>
             <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins'], ['announce', 'Email everyone']] as [Tab, string][]).map(([t, l]) => (
+              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins'], ['announce', 'Email everyone'], ['chatlog', 'Chat log']] as [Tab, string][]).map(([t, l]) => (
                 <button key={t} className={`pill small-pill ${tab === t ? 'gold' : ''}`} onClick={() => go(t)}>{l}</button>
               ))}
               <button className="pill small-pill" onClick={() => void refresh()}>Refresh</button>
@@ -280,6 +286,27 @@ export function AdminPage() {
                     <td style={td}>{r.vip ? (r.vipUntil === -1 ? 'Lifetime' : date(r.vipUntil)) : '—'}</td>
                     <td style={td}>{r.paid ? 'Yes' : 'Free'}</td></tr>
                 ))}</tbody></table></div>
+            </>)}
+
+            {tab === 'chatlog' && (<>
+              <p>Typed messages from the lobby and from tables (quick phrases and emoji are not kept), newest first. Kept for 14 days, up to 4,000 lines. Now holding <b>{clInfo.kept}</b> lines{clInfo.since ? `, the oldest from ${date(clInfo.since)}` : ''}. "hidden" means the filter starred it out for players. Private: use it only to look into a complaint.</p>
+              <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input style={{ ...input, width: 170 }} value={clPlayer} onChange={(e) => setClPlayer(e.target.value)} placeholder="Player name" />
+                <input style={{ ...input, width: 170 }} value={clWord} onChange={(e) => setClWord(e.target.value)} placeholder="Word in message" />
+                <input style={{ ...input, width: 170 }} value={clWhere} onChange={(e) => setClWhere(e.target.value)} placeholder="lobby or table code" />
+                <button className="pill small-pill" onClick={() => void refresh('chatlog')}>Search</button>
+              </p>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+                  <thead><tr><th style={th}>When</th><th style={th}>Player</th><th style={th}>Where</th><th style={th}>Message</th></tr></thead>
+                  <tbody>{clRows.map((l, i) => (
+                    <tr key={i} style={{ borderTop: '1px solid #2a2f6a' }}>
+                      <td style={td}>{date(l.at)}</td><td style={td}>{l.name}</td><td style={td}>{l.where}</td><td style={td}>{l.text}{l.hid ? ' (hidden)' : ''}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              {clRows.length === 0 && <p className="muted">Nothing found. Tap Search, or loosen the filters.</p>}
             </>)}
 
             {tab === 'announce' && (<>
