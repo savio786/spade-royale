@@ -14,8 +14,7 @@ import { highRoller, highRollerTheme, themeById, themeVars } from '../lib/themes
 import { CreateTableModal, RoomTypeModal, StartRequest } from './modals';
 import type { OnlineCounts, WhoRow } from '../../shared/protocol';
 import { CityRing, lookFor } from '../components/CityRing';
-import { useTypingWindow } from '../lib/typing';
-const fmtWhen = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+import { fmtWhen, useTypingWindow } from '../lib/typing';
 
 /** Order joining players are seated in (matches the server): partners sit across from each other. */
 const joinSeat = (t: TableSummary) => {

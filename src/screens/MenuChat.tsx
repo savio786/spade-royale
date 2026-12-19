@@ -7,9 +7,8 @@ import { ChatPanel, type ChatLine } from './Table';
 import { toast } from '../lib/toast';
 import { sfx } from '../lib/sound';
 import type { WhoRow } from '../../shared/protocol';
-import { useTypingWindow } from '../lib/typing';
+import { fmtWhen, useTypingWindow } from '../lib/typing';
 
-const fmtWhen = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** The lobby chat room, reachable from the main menu: the same room (same lines, same rules) as the Online Lobby chat. Returns the CHAT button for the top bar and the banner + panel for the screen. */
 export function useMenuChat(online: boolean) {

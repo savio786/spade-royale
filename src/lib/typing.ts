@@ -19,3 +19,15 @@ export function useTypingWindow() {
   useEffect(() => { const f = () => tick((n) => n + 1); subs.add(f); const t = setInterval(f, 60_000); return () => { subs.delete(f); clearInterval(t); }; }, []);
   return win && win.until > Date.now() ? win : null;
 }
+
+/** A time as the player's own clock shows it, with their zone's name, then the same moment in Eastern time ("Sun 7:00 PM AKST (11:00 PM EST)"); a player already on Eastern time sees it once. */
+export const fmtWhen = (t: number) => {
+  const d = new Date(t);
+  const mine = d.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const est = d.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  if (mine === est) return mine;
+  const eastTime = d.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+  const eastDay = d.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short' });
+  const myDay = d.toLocaleString('en-US', { weekday: 'short' });
+  return `${mine} (${eastDay === myDay ? '' : eastDay + ' '}${eastTime})`;
+};
