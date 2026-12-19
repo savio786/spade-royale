@@ -715,6 +715,34 @@ function BidPanel({ st, onBid, secsLeft }: { st: PublicState; onBid: (b: number)
   );
 }
 
+/** One or two plain sentences saying how the hand went for my side, so a player can see at a glance why the points came out as they did. */
+function whyLines(st: PublicState, h: PublicState['history'][number], me: number): string[] {
+  const mode = st.settings.mode;
+  const mySide = sideOf(mode, me);
+  const seats = seatsOfSide(mode, mySide);
+  const out: string[] = [];
+  const nm = (x: number) => (x === me ? tr('You') : st.seats[x]?.name ?? tr('Your partner'));
+  const bid = seats.reduce((a, x) => a + (h.bids[x] ?? 0), 0);
+  const made = seats.reduce((a, x) => a + (h.bids[x] === 0 ? 0 : h.tricks[x]), 0);
+  const who = mode === 'partners' ? tr('Your team') : tr('You');
+  if (bid > 0) {
+    if (made < bid) out.push(tr('{who} bid {bid} but took only {made}, so the bid was set: -{pts} points.', { who, bid, made, pts: bid * 10 }) + (bid - made === 1 ? ' ' + tr('Just one trick short.') : ''));
+    else if (made === bid) out.push(tr('{who} bid {bid} and took exactly {made}: bid made.', { who, bid, made }));
+    else out.push(tr('{who} bid {bid} and took {made}: bid made. The {extra} extra trick(s) count as bags: 1 point each, but 10 bags cost 100.', { who, bid, made, extra: made - bid }));
+  }
+  for (const x of seats) {
+    if (h.bids[x] !== 0 || h.nilResults[x] === null) continue;
+    out.push(h.nilResults[x] ? tr('{name} made the Nil: +{pts}.', { name: nm(x), pts: h.blind?.[x] ? 200 : 100 }) : tr('{name} broke the Nil by taking {n} trick(s): -{pts}.', { name: nm(x), n: h.tricks[x], pts: h.blind?.[x] ? 200 : 100 }));
+  }
+  if (h.bagPenalty[mySide]) out.push(tr('10 bags were reached: -100 points.'));
+  if (mode === 'partners') {
+    const o = seatsOfSide(mode, 1 - mySide);
+    const ob = o.reduce((a, x) => a + (h.bids[x] ?? 0), 0), om = o.reduce((a, x) => a + (h.bids[x] === 0 ? 0 : h.tricks[x]), 0);
+    if (ob > 0 && om < ob) out.push(tr('The other team bid {ob} but took only {om}: they were set.', { ob, om }));
+  }
+  return out.slice(0, 3);
+}
+
 function RoundSummary({ st, nextAt, now, onContinue }: { st: PublicState; nextAt: number | null; now: number; onContinue: () => void }) {
   const h = st.history[st.history.length - 1];
   const mode = st.settings.mode;
@@ -742,6 +770,7 @@ function RoundSummary({ st, nextAt, now, onContinue }: { st: PublicState; nextAt
             <thead><tr><th />{sides.map((s) => <th key={s} className={s === me ? 'me' : ''}><Avatar k={st.seats[s]?.avatar ?? 'a1'} size={54} /><span>{st.seats[s]?.name}</span></th>)}</tr></thead>
             <tbody>{ROWS.map(([k, l]) => <tr key={k} className={strong.has(k) ? 'strong' : ''}><td className="rs-lbl">{tr(l)}</td>{sides.map((s) => <td key={s}>{sideRow(s)[k]}</td>)}</tr>)}</tbody>
           </table>
+          <div className="rs-why">{whyLines(st, h, me).map((l, i) => <p key={i}>{l}</p>)}</div>
           <div className="rs-foot"><button className="rs-continue" onClick={onContinue}>{tr("CONTINUE")}</button>{left !== null && <span>Next hand in {left}s</span>}</div>
         </div>
       </div>
@@ -790,6 +819,7 @@ function RoundSummary({ st, nextAt, now, onContinue }: { st: PublicState; nextAt
               ))}
             </tbody>
           </table>
+          <div className="rs-why">{whyLines(st, h, me).map((l, i) => <p key={i}>{l}</p>)}</div>
           <div className="rs-note">{left !== null ? `PRESS "CONTINUE" — NEXT HAND IN ${left}s` : 'PRESS "CONTINUE" TO CONTINUE GAME'}</div>
         </div>
         {team(blue, 'blue')}

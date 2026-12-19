@@ -2550,3 +2550,6 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .menu-chat .ol-chat-word { font-size: 19px; letter-spacing: .5px; }
 .menu-chat + .tb-sep { display: none; }
 .menu-chat ~ .net-dot { margin-left: auto; }
+.rs-why { margin: 10px auto 4px; max-width: 520px; text-align: center; color: #e6ecff; font-size: 18px; line-height: 1.3; }
+.rs-why p { margin: 4px 0; }
+.rs-why:empty { display: none; }
