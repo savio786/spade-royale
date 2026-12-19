@@ -23,6 +23,7 @@ const clock = (ms: number) => { const t = Math.ceil(ms / 1000); return [Math.flo
 import type { OnlineCounts } from '../../shared/protocol';
 import { net, NetStatus } from '../lib/net';
 import { useSocial } from '../lib/social';
+import { useMenuChat } from './MenuChat';
 import { sfx } from '../lib/sound';
 import { store } from '../lib/payments';
 import { syncReferral } from '../lib/referral';
@@ -64,6 +65,7 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
   useEffect(() => net.on((m) => { if (m.t === 'welcome' || m.t === 'tables') setOnline(m.online); }), []);
   useEffect(() => { const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500); return () => clearInterval(t); }, []);
 
+  const menuChat = useMenuChat(status === 'online');
   const close = () => setModal(null);
   const s = SLIDES[slide];
 
@@ -82,11 +84,14 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
           <span className="level-star gold"><GoldStar /></span><span className="level-txt">{tr("LEVEL {n}", { n: lvl })}</span>
         </div>
         <LangPicker />
+        {menuChat.button}
         <span className="tb-sep" aria-hidden="true" />
         <span className={`net-dot ${status}`} title={`Server ${status}`} aria-label={`Multiplayer ${status}`} />
         <button className="help-btn" onClick={() => { sfx.click(); helpBot.open(); }} aria-label={tr("Help: ask Spade Bot")}><span>?</span></button>
         <button className="gear" onClick={() => { sfx.click(); setModal('settings'); }} aria-label={tr("Settings")}><GoldGear /></button>
       </header>
+      {menuChat.banner}
+      {menuChat.panel}
 
       <main className="lobby-main">
         <div className="lobby-left">
