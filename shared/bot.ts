@@ -98,7 +98,7 @@ function coverChoice(g: GameState, seat: number, partner: number, legal: Card[])
 }
 
 /** How often computer opponents go hunting for a person's Nil: this share of rounds (decided per round and seat, so a bot is consistent within a round). 1 = every round. */
-export const HUNT = { chance: 0.5 };
+export const HUNT = { chance: 0.05 };
 function huntsThisRound(g: GameState, seat: number): boolean {
   if (HUNT.chance >= 1) return true;
   const h = Math.abs(Math.sin((g.round + 1) * 12.9898 + (seat + 1) * 78.233 + (g.scores[0] ?? 0) * 0.37 + (g.scores[1] ?? 0) * 0.73)) * 43758.5453;
