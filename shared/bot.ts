@@ -194,7 +194,7 @@ function nilCover(g: GameState, seat: number, partner: number, legal: Card[], le
 }
 
 /** Play tuning (tested head to head over 3,000 games: 51% vs 49%, never worse): do not trump a plain card my partner is already winning with when the last opponent has under this chance of beating it. Looser settings and never trumping lost games. */
-export const TUNE = { risk: 0.15 };
+export const TUNE = { risk: 0.15, defend: true };
 
 /** Chance (0 to 1) that the one opponent still to play can beat my partner's plain card: with a higher card of the led suit, or by trumping when void. */
 function partnerCardRisk(g: GameState, seat: number, pc: Card): number {
@@ -278,8 +278,16 @@ export function botPlay(g: GameState, seat: number): Card {
   const taken = sideSeats.reduce((s, i) => s + (g.bids[i] === 0 ? 0 : g.tricks[i]), 0);   // a Nil bidder's tricks never count toward the contract
   const need = contract - taken;
 
+  // Our own bid is made but an opponent side still needs tricks to make theirs: keep fighting (trump in, keep winners) so they can be set. A set costs them their whole bid; a bag costs one point.
+  const oppStillNeeds = partners && TUNE.defend && (() => {
+    const oSeats = seatsOfSide(mode, 1 - side);
+    const oContract = oSeats.reduce((s, i) => s + (g.bids[i] ?? 0), 0);
+    const oTaken = oSeats.reduce((s, i) => s + (g.bids[i] === 0 ? 0 : g.tricks[i]), 0);
+    return oContract > 0 && oContract - oTaken > 0 && oContract - oTaken <= g.hands[seat].length;   // they still need tricks and can still make them (so they can still be set)
+  })();
+
   if (leading) {
-    if (need <= 0) return lowestNonSpadeFirst(legal);
+    if (need <= 0 && !oppStillNeeds) return lowestNonSpadeFirst(legal);
     const aces = legal.filter((c) => c.s !== 'S' && c.r === 14);
     if (aces.length) return aces[0];
     const kingsWithAceGone = legal.filter((c) => c.s !== 'S' && c.r === 13 && g.hands[seat].filter((x) => x.s === c.s).length <= 3);
@@ -293,7 +301,7 @@ export function botPlay(g: GameState, seat: number): Card {
   const partnerWinning = partners && best === partner;
   const winners = legal.filter((c) => beats(c, g));
 
-  if (need <= 0) {
+  if (need <= 0 && !oppStillNeeds) {
     // Contract made: duck to avoid bags
     const losers = legal.filter((c) => !beats(c, g));
     if (losers.length) return highest(losers);

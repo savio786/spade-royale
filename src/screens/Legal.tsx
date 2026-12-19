@@ -5,7 +5,7 @@ const env = (import.meta as { env?: Record<string, string | undefined> }).env ??
 const OPERATOR = env.VITE_OPERATOR_NAME || 'SE Digital Transformation';
 const BY = OPERATOR ? ` (operated by ${OPERATOR})` : '';
 const EMAIL = env.VITE_SUPPORT_EMAIL || 'spades@sedigitaltransformation.com';
-const UPDATED = 'October 17, 2026';
+const UPDATED = 'December 17, 2026';
 
 export function LegalPage({ page }: { page: 'privacy' | 'terms' | 'delete' | 'contact' }) {
   useEffect(() => { window.scrollTo(0, 0); document.title = page === 'privacy' ? 'Privacy Policy · Spade Haven' : page === 'terms' ? 'Terms of Service · Spade Haven' : page === 'contact' ? 'Contact us · Spade Haven' : 'Delete your data · Spade Haven'; return () => { document.title = 'Spade Haven'; }; }, [page]);
@@ -33,17 +33,17 @@ function Privacy() {
     <ul>
       <li><b>Game profile:</b> your player name, avatar (and your profile photo, if you upload one — it is shown to other players at your table and on leaderboards), coins, level, game results and settings. Guest accounts receive an automatic name and a recovery code.</li>
       <li><b>Account details:</b> if you create an account, your email address (or the name and email your Google or Facebook account shares with us). Passwords are stored only as a secure one-way hash — we never see or store your actual password.</li>
-      <li><b>Chat messages</b> you send at tables, which are relayed to the other players at that table and are not stored after the table closes.</li>
+      <li><b>Chat messages</b> you type in the lobby or at tables, which are shown to the other players there. We keep a copy of typed messages (not quick phrases or emoji), with your player name, the time and where it was sent, for up to 14 days so we can look into complaints and keep the chat safe. Only the owner can see this copy, and it is deleted automatically after 14 days.</li>
       <li><b>Reports and suspensions:</b> if you report a player (from their profile card), we keep your report, your player name and the reason so the owner can review it. If an account is suspended for breaking the rules, we keep its name, email and the reason so it cannot simply return.</li>
       <li><b>Purchases:</b> when you buy coins or a Chat Pass, payment is handled by Stripe (or by Google Play / the App Store in the mobile apps). We receive a record of what you bought, not your full card details.</li>
       <li><b>Anonymous usage counts:</b> simple counts of things like opening the game, finishing the tutorial or using a rematch, linked to a random ID rather than your name or email, so we can see what helps players. Nothing is recorded about what you do in a hand, and we skip this if your browser sends Do Not Track.</li>
       <li><b>Technical data:</b> basic server logs (such as IP address and time of request) used to keep the service running and to prevent abuse. The game server also remembers the internet address an account connects from for up to 30 days; only the owner can see it, and it is used to look into cheating or a suspended person returning, never for advertising.</li>
     </ul>
     <h2>How we use it</h2>
-    <p>To run games and leaderboards, keep your progress, deliver purchases, prevent cheating and abuse, and fix problems. We do not sell your personal information and we do not show third-party advertising.</p>
+    <p>To run games and leaderboards, keep your progress, deliver purchases, prevent cheating and abuse, and fix problems. If you have an account with an email address, we may occasionally email you about the game, such as an event or a new feature; every such email has a link to stop them. We do not sell your personal information and we do not show third-party advertising.</p>
     <h2>Storage on your device</h2>
     <p>Your profile is saved in your browser's local storage so you stay signed in. Clearing your browser data removes it; guests can restore their account with their guest code.</p>
-    <p><b>Deleting your account:</b> open Settings, then “Table &amp; cards, guest code and more”, and choose “Delete my account”. This removes your account, progress, email, friends, picture and leaderboard entries straight away. We keep payment records for accounting, reports other players sent about you, and any suspension, so deleting an account does not lift a suspension. You can also email us from the Contact page and we will delete it for you.</p>
+    <p><b>Deleting your account:</b> open Settings, then “Table &amp; cards, guest code and more”, and choose “Delete my account”. This removes your account, progress, email, friends, picture and leaderboard entries straight away. We keep payment records for accounting, reports other players sent about you, any suspension, and the 14-day copy of typed chat messages until it expires, so deleting an account does not lift a suspension. You can also email us from the Contact page and we will delete it for you.</p>
     <p><b>Cookie:</b> the game sets one small cookie (<code>sh_dev</code>) containing a random code. It is not used for advertising or tracking across other sites. It is linked to your account only so that, if an account is suspended for breaking the rules, the same browser cannot immediately be used to create a new one. It lasts up to two years and you can delete it in your browser settings.</p>
     <h2>Retention and deletion</h2>
     <p>Account and leaderboard data is kept while your account is active. To delete your data, contact us{EMAIL ? <> at <a href={`mailto:${EMAIL}`}>{EMAIL}</a></> : ''} with your player name or guest code.</p>
@@ -117,7 +117,7 @@ function Terms() {
       <li>Profile photos must be appropriate for all players and must not show someone else without their permission. We remove photos that break this rule.</li>
       <li>Players who repeatedly miss turns are removed from the table automatically.</li>
     </ul>
-    <p>Foul language in typed chat is hidden automatically. We may turn off a player's chat, suspend accounts, remove coins or reset leaderboard positions that break these rules.</p>
+    <p>Foul language in typed chat is hidden automatically. Typed chat messages are kept for up to 14 days so we can look into complaints; see our <a href="/privacy">Privacy Policy</a>. We may turn off a player's chat, suspend accounts, remove coins or reset leaderboard positions that break these rules.</p>
     <h2>Accounts</h2>
     <p>Keep your guest code safe — it is the only way to restore a guest account on a new device.</p>
     <h2>The service</h2>
