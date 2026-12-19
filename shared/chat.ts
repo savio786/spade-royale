@@ -2,6 +2,7 @@
 export const QUICK_PHRASES = [
   'Hello', 'Good luck', 'Faster please', 'Lucky', 'Ha ha', 'Thanks', 'Good job', 'So close', 'Nice try', 'No way',
   'Well played', 'Nice bid', 'Cover my nil', 'Oops', 'Good game', 'Bye',
+  'Nice nil!', 'Great play', 'Nice hand', 'Thanks partner', 'Sorry partner', 'My bad', "Let's go!", 'Big bid!', 'Trust me', "Don't set me", 'Ouch', 'Wow!', 'Take your time', 'Rematch?',
 ];
 export const FREE_EMOJI = [
   '😃', '🙁', '😐', '😧', '😮', '😞', '😡', '😏', '😍', '😚', '😊', '😵', '😝', '😇', '😱', '😎', '🤑', '🤔', '🤓', '💩', '😘',
