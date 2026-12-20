@@ -2561,3 +2561,18 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .topbar:has(.menu-chat) .level-pill { padding-right: 22px; font-size: 36px; letter-spacing: 2px; }
 .topbar:has(.menu-chat) .coins-num { font-size: 36px; letter-spacing: 1px; }
 .topbar:has(.menu-chat) .tb-sep { display: none; }
+
+/* lobby poll */
+.poll-chip { position: fixed; z-index: 5; right: 3vw; top: 19vh; display: flex; align-items: center; gap: 10px; width: min(380px, 40vw); padding: 9px 14px; border: 2px solid rgba(255,255,255,.25); border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); color: #fff; text-align: left; cursor: pointer; }
+.poll-chip b { flex: none; padding: 3px 10px; border-radius: 999px; background: #3b7bff; font: 400 20px/1 var(--display); letter-spacing: 1px; }
+.poll-chip.new b { background: linear-gradient(180deg, #ffd96a, #e39a10); color: #3a2300; }
+.poll-chip span { font-weight: 700; font-size: 15px; line-height: 1.2; }
+.poll-q { margin: 0 0 12px; font-size: 22px; text-align: center; }
+.poll-opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.poll-opt { position: relative; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 2px solid rgba(255,255,255,.25); border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; font: 700 16px/1.2 inherit; text-align: left; cursor: pointer; }
+.poll-opt:disabled { cursor: default; }
+.poll-opt i { position: absolute; inset: 0 auto 0 0; background: rgba(59,123,255,.45); transition: width .5s; }
+.poll-opt.mine { border-color: #ffd96a; }
+.poll-opt.mine i { background: rgba(255,217,106,.4); }
+.poll-opt .poll-l, .poll-opt b { position: relative; }
+.poll-note { margin: 12px 0 0; text-align: center; opacity: .8; font-size: 14px; }

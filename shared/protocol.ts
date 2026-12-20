@@ -27,6 +27,8 @@ export type ClientMsg =
   | { t: 'friendRespond'; id: string; accept: boolean }
   | { t: 'friendRemove'; id: string }
   | { t: 'friendCancel'; id: string }
+  | { t: 'pollGet' }                       // the lobby poll: send me the question and where it stands
+  | { t: 'pollVote'; option: string }
   | { t: 'gift'; to: number | 'all'; gift: string; cost?: number }   // a seat number, or 'all' = a round for the whole table
   | { t: 'list' }
   | { t: 'wallet' }                          // coins held by the server: send me my balance
@@ -60,6 +62,7 @@ export interface GlobalChatLine { id: number; at: number; pid: string; name: str
 
 export type ServerMsg =
   | { t: 'gchatLog'; lines: GlobalChatLine[] }
+  | { t: 'poll'; poll: { id: string; question: string; options: { id: string; label: string }[]; endsAt: number } | null; closed: boolean; mine?: string; counts?: Record<string, number>; total?: number; message?: string }
   | { t: 'gwhoList'; people: WhoRow[]; total: number }
   | { t: 'gchatLine'; line: GlobalChatLine }
   | { t: 'pong' }

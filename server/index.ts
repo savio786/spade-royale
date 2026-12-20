@@ -27,6 +27,7 @@ import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
+import { initPoll, pollView, pollVote } from './poll';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
 import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenUntil, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
 
@@ -507,6 +508,20 @@ function handle(c: Client, m: ClientMsg) {
           pushWallet(p.id, left ?? await balanceOf(p.id), left === null ? 'Not enough coins' : undefined);
         }
       })().catch((e) => console.error('wallet op', e));
+      return;
+    }
+    case 'pollGet': case 'pollVote': {
+      void (async () => {
+        await c.auth;
+        const id = c.verified ? c.player?.id : undefined;
+        if (m.t === 'pollGet') return send(c, { t: 'poll', ...pollView(id) });
+        if (!id) return send(c, { t: 'poll', ...pollView(id, 'Continue as a guest or sign in to vote.') });
+        const now = Date.now();
+        c.fops = c.fops.filter((t) => now - t < 60_000);
+        if (c.fops.length >= 15) return;
+        c.fops.push(now);
+        send(c, { t: 'poll', ...pollVote(id, c.ip ?? '', String(m.option).slice(0, 40)) });
+      })().catch((e) => console.error('poll', e));
       return;
     }
     case 'friendRequest': case 'friendRespond': case 'friendRemove': case 'friendCancel':
@@ -1057,7 +1072,7 @@ async function shutdown() {
   setTimeout(() => { void Promise.race([refunds, new Promise((r) => setTimeout(r, 4000))]).then(() => process.exit(0)); }, 1500);
 }
 
-Promise.all([initLeaderboard(), initPayments(), initReferrals(), initModeration(), initChatLog(), initAudit(), initWallet()]).then(() => {
+Promise.all([initLeaderboard(), initPayments(), initReferrals(), initPoll(), initModeration(), initChatLog(), initAudit(), initWallet()]).then(() => {
   http.listen(PORT, () => console.log(`Spade Haven server on http://localhost:${PORT} (ws path /ws) · storage: ${storageKind}`));
   startHandoffWatch();
 });
