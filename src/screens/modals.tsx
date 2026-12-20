@@ -350,6 +350,7 @@ function FriendCard({ f, kind, onInvite }: { f: SocialPerson; kind: FrKind; onIn
       {kind === 'friend' && (
         <>
           {f.online && <button className="fr-btn invite" onClick={() => { sfx.click(); onInvite(); }}>{tr("INVITE")}</button>}
+          <button className={`fr-btn bell ${social.isMuted(f.id) ? 'off' : ''}`} onClick={() => { sfx.click(); social.toggleMute(f.id); }} title="Pop-up when this friend comes online">{social.isMuted(f.id) ? 'ALERTS OFF' : 'ALERTS ON'}</button>
           <button className="fr-btn remove" onClick={() => { sfx.click(); if (!sure) setSure(true); else social.remove(f.id); }}>{sure ? 'TAP AGAIN' : 'REMOVE'}</button>
         </>
       )}

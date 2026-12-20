@@ -1656,6 +1656,8 @@ body.calm .table-shape .aurora { opacity: .55; }
 .fr-btn:active { transform: translateY(2px); }
 .fr-btn.accept { background: linear-gradient(180deg, #4cf08a, #129a40 50%, #0a6a28); }
 .fr-btn.invite { background: linear-gradient(180deg, #ffd96a, #e39a10 55%, #a86500); color: #3a2300; text-shadow: none; }
+.fr-btn.bell { height: 36px; font-size: 18px; background: linear-gradient(180deg, #6fa8ff, #2f66d0 50%, #1a3f8f); }
+.fr-btn.bell.off { background: linear-gradient(180deg, #8a8f9c, #5c616e 50%, #3b3f4a); }
 .fr-btn.remove { background: linear-gradient(180deg, #ff6b7a, #d81b34 48%, #8a0618); }
 .fr-btn.cancel { background: linear-gradient(180deg, #8f98d8, #4a54a8 55%, #2b3380); }
 
