@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal } from '../components/ui';
-import { poll, usePoll } from '../lib/poll';
+import { needsVote, poll, usePoll } from '../lib/poll';
+import { net } from '../lib/net';
 import { sfx } from '../lib/sound';
 
 /** "What should we build next?": tap a choice to vote; once you have voted (or the poll is over) the bars show how everyone voted. */
@@ -37,5 +38,21 @@ export function PollModal({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** The gold VOTE button that opens the poll (hidden when there is no poll, or it is over and you never voted). `where` picks its place on the screen. */
+export function PollButton({ where, top }: { where: 'menu' | 'lobby'; top?: number }) {
+  const s = usePoll();
+  const [open, setOpen] = useState(false);
+  useEffect(() => { poll.load(); return net.onStatus((st) => { if (st === 'online') poll.load(); }); }, []);
+  if (!s?.poll || (s.closed && !s.mine)) return open ? <PollModal onClose={() => setOpen(false)} /> : null;
+  return (
+    <>
+      <button className={`poll-chip ${where} ${needsVote(s) ? 'new' : ''}`} style={top ? { top } : undefined} onClick={() => { sfx.click(); setOpen(true); }}>
+        <b>{needsVote(s) ? 'VOTE' : 'RESULTS'}</b><span>{s.poll.question}</span>
+      </button>
+      {open && <PollModal onClose={() => setOpen(false)} />}
+    </>
   );
 }

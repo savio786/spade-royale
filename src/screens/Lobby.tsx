@@ -23,8 +23,7 @@ const clock = (ms: number) => { const t = Math.ceil(ms / 1000); return [Math.flo
 import type { OnlineCounts } from '../../shared/protocol';
 import { net, NetStatus } from '../lib/net';
 import { useSocial } from '../lib/social';
-import { needsVote, poll, usePoll } from '../lib/poll';
-import { PollModal } from './PollModal';
+import { PollButton } from './PollModal';
 import { useMenuChat } from './MenuChat';
 import { sfx } from '../lib/sound';
 import { store } from '../lib/payments';
@@ -34,7 +33,7 @@ import {
   AdModal, bonusLeftMs, FriendsModal, GiftsModal, ProfileEditModal, LeaderboardModal, PrivateGameModal, RoomTypeModal, SettingsModal, SpinModal, StartRequest, TrophyModal, VipModal, InviteModal,
 } from './modals';
 
-type ModalKey = null | 'card' | 'store' | 'vip' | 'ad' | 'spin' | 'leaders' | 'trophy' | 'gifts' | 'friends' | 'settings' | 'invite' | 'roomtype' | 'private' | 'profile' | 'poll';
+type ModalKey = null | 'card' | 'store' | 'vip' | 'ad' | 'spin' | 'leaders' | 'trophy' | 'gifts' | 'friends' | 'settings' | 'invite' | 'roomtype' | 'private' | 'profile';
 
 const SLIDES = [
   { k: 'vip', title: 'VIP', sub: 'Get special privileges!' },
@@ -45,7 +44,6 @@ const SLIDES = [
 export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: StartRequest) => void; onOnlineLobby: () => void; installPrompt: null | (() => void) }) {
   const p = useProfile();
   const soc = useSocial();
-  const pl = usePoll();
   const [modal, setModal] = useState<ModalKey>(null);
   const [slide, setSlide] = useState(0);
   const [status, setStatus] = useState<NetStatus>(net.status);
@@ -59,7 +57,6 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
   const giftReady = dailyState(p).can;
 
   useEffect(() => net.onStatus(setStatus), []);
-  useEffect(() => { if (status === 'online') poll.load(); }, [status]);
   useEffect(() => { void syncReferral(); }, []);
   // Warm the Solo/Partners card pictures a moment after the main screen is up, so that screen opens with them already there.
   useEffect(() => {
@@ -111,11 +108,7 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
             <button className="vip-chip" onClick={() => { sfx.click(); setModal('vip'); }} aria-label={tr("VIP Club")}><Art n="crown" c="chip-img" /><span className="gold-text">{tr("VIP")}</span><small>{tr("CLUB")}</small></button>
             <button className="inv-chip" onClick={() => { sfx.click(); setModal('invite'); }} aria-label={tr("Invite friends and earn coins")}><Art n="invite" c="chip-img" /><b>{tr("INVITE")}</b><small>{tr("EARN COINS")}</small></button>
           </div>
-          {pl?.poll && (!pl.closed || !!pl.mine) && (
-            <button className={`poll-chip ${needsVote(pl) ? 'new' : ''}`} onClick={() => { sfx.click(); setModal('poll'); }}>
-              <b>{needsVote(pl) ? 'VOTE' : 'RESULTS'}</b><span>{pl.poll.question}</span>
-            </button>
-          )}
+          <PollButton where="menu" />
         </div>
 
         <div className="lobby-rings">
@@ -158,7 +151,6 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
       </nav>
 
       {modal === 'card' && <PlayerCard onClose={close} onEdit={() => setModal('profile')} player={{ name: p.name, avatar: p.avatar, level: lvl, stats: publicStats(p), levelPct: lvlPct }} />}
-      {modal === 'poll' && <PollModal onClose={close} />}
       {modal === 'vip' && <VipModal onClose={close} />}
       {modal === 'invite' && <InviteModal onClose={close} />}
       {modal === 'ad' && <AdModal onClose={close} />}

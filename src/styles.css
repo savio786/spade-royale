@@ -2563,6 +2563,7 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .topbar:has(.menu-chat) .tb-sep { display: none; }
 
 /* lobby poll */
+.poll-chip.lobby { position: absolute; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 92%; }
 .poll-chip { position: fixed; z-index: 5; right: 3vw; top: 19vh; display: flex; align-items: center; gap: 10px; width: min(380px, 40vw); padding: 9px 14px; border: 2px solid rgba(255,255,255,.25); border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); color: #fff; text-align: left; cursor: pointer; }
 .poll-chip b { flex: none; padding: 3px 10px; border-radius: 999px; background: #3b7bff; font: 400 20px/1 var(--display); letter-spacing: 1px; }
 .poll-chip.new b { background: linear-gradient(180deg, #ffd96a, #e39a10); color: #3a2300; }

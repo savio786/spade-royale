@@ -15,6 +15,7 @@ import { CreateTableModal, RoomTypeModal, StartRequest } from './modals';
 import type { OnlineCounts, WhoRow } from '../../shared/protocol';
 import { CityRing, lookFor } from '../components/CityRing';
 import { fmtWhen, useTypingWindow } from '../lib/typing';
+import { PollButton } from './PollModal';
 
 /** Order joining players are seated in (matches the server): partners sit across from each other. */
 const joinSeat = (t: TableSummary) => {
@@ -123,6 +124,8 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
         <div className="coins-pill small"><Coin size={26} /><span className="coins-num">{fmt(p.coins)}</span></div>
       </header>
       {typingWin && <div className="typing-banner" role="status">💬 {typingWin.from > Date.now() ? tr("Free typing chat for everyone: {a} to {b}", { a: fmtWhen(typingWin.from), b: fmtWhen(typingWin.until) }) : tr("Typing chat is free for everyone until {b}", { b: fmtWhen(typingWin.until) })}</div>}
+
+      <PollButton where="lobby" top={typingWin ? 196 : 138} />
 
       <div className="lt-row">
         <button className="lt-create" onClick={() => { sfx.click(); setCreating('pick'); }} aria-label={tr("Create a table")}>
