@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, AVATAR_KEYS, AvatarPicker, Coin, Icon, Modal, Pill } from '../components/ui';
 import { earnCoins, claimMission, claimableMissions, unmutePlayer, missionsToday, BET_STEPS, cityForBet, DAILY_REWARDS, dailyState, fmt, levelFromXp, MAX_STEPS, MIN_STEPS, profile, rewardForRank, short, useProfile, weekEndsAt, xpForLevel } from '../lib/profile';
 import { Board, BoardRow, fetchBoard } from '../lib/api';
-import { buy, CHAT_PASS_FOR_SALE, chatPassLabel, isTestMode, nativeStoreOff, paymentsReady, store } from '../lib/payments';
+import { buy, CHAT_PASS_FOR_SALE, chatPassLabel, FounderInfo, isTestMode, loadFounderInfo, nativeStoreOff, paymentsReady, store } from '../lib/payments';
 import { facebookSignIn, googleBlocked, loadAuthConfig, mountGoogleButton, showFacebook, type AuthConfig } from '../lib/auth';
 import { EmailModal } from './Login';
 import { PRODUCTS, priceLabel } from '../../shared/products';
@@ -233,6 +233,9 @@ export function StoreModal({ onClose, tab: initialTab = 'coins', need }: { onClo
 export function VipModal({ onClose }: { onClose: () => void }) {
   const p = useProfile();
   const [busy, setBusy] = useState<string | null>(null);
+  const [fi, setFi] = useState<FounderInfo | null>(null);
+  useEffect(() => { void loadFounderInfo().then(setFi); }, []);
+  const founderItem = PRODUCTS.find((x) => x.kind === 'founder');
   const perks = ['Gold avatar frame at every table', '+10% on every prize you win', '+20% more coins on every store pack', 'Double daily-spin rewards', ...(CHAT_PASS_FOR_SALE ? ['Chat included: type your own messages'] : [])];
   return (
     <Modal onClose={onClose} wide className="vip-modal">
@@ -244,6 +247,16 @@ export function VipModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="vm-right">
           {p.vip && <p className="vm-status gold-text">You're a VIP member{p.vipUntil > 0 ? ` until ${new Date(p.vipUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}.{nativeStoreOff() ? '' : ' Buying more adds to it.'}</p>}
+          {p.founder > 0 && <p className="vm-status gold-text">★ You are Founder #{p.founder}. VIP for life. Thank you for being here first!</p>}
+          {!p.founder && founderItem && fi?.open && !nativeStoreOff() && paymentsReady() && (
+            <button className="vm-founder" disabled={busy !== null} aria-label={`Founder Pass, ${priceLabel(founderItem.priceCents)}, ${fi.left} of ${fi.cap} left`}
+              onClick={async () => { sfx.click(); setBusy(founderItem.id); await buy(founderItem.id); setBusy(null); }}>
+              <i className="vm-tag">LIMITED: {fi.left} OF {fi.cap} LEFT</i>
+              <span className="vm-t">{busy === founderItem.id ? 'OPENING…' : '★ FOUNDER PASS ★'}</span>
+              <span className="vm-fs">VIP for life + a Founder badge at every table. Ends {new Date(fi.endsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} or when all {fi.cap} are gone.</span>
+              <span className="vm-p">{priceLabel(founderItem.priceCents)}</span>
+            </button>
+          )}
           {nativeStoreOff()
             ? (!p.vip && <Pill color="gold" className="wide-btn" disabled>{tr("VIP Club — coming soon to the app")}</Pill>)
             : PRODUCTS.filter((x) => x.kind === 'vip').map((k) => (

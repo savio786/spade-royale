@@ -2576,3 +2576,12 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 .poll-opt.mine i { background: rgba(255,217,106,.4); }
 .poll-opt .poll-l, .poll-opt b { position: relative; }
 .poll-note { margin: 12px 0 0; text-align: center; opacity: .8; font-size: 14px; }
+
+/* Founder Pass */
+.founder-tag { display: block; margin-top: 1px; font: 400 12px/1 var(--display); font-style: normal; letter-spacing: 1px; color: #ffd96a; text-shadow: 0 1px 0 rgba(0,0,0,.5); }
+.vm-founder { position: relative; display: grid; gap: 4px; width: 100%; margin: 16px 0 10px; padding: 16px 14px 12px; border: 3px solid #ffd96a; border-radius: 16px; background: linear-gradient(180deg, #5a2fa8, #2b1260); color: #fff; text-align: center; cursor: pointer; box-shadow: 0 0 18px rgba(255,217,106,.45); }
+.vm-founder:disabled { opacity: .7; cursor: default; }
+.vm-founder .vm-t { font: 400 28px/1 var(--display); letter-spacing: 2px; color: #ffd96a; }
+.vm-founder .vm-fs { font-size: 14px; opacity: .9; line-height: 1.3; }
+.vm-founder .vm-p { font: 400 30px/1 var(--display); }
+.vm-founder .vm-tag { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: #e0262f; font: 400 15px/1 var(--display); font-style: normal; letter-spacing: 1px; white-space: nowrap; }

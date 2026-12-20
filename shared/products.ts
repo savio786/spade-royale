@@ -1,5 +1,5 @@
 // Everything a player can buy. Prices are in US cents. Shared by the store screen and the payment server.
-export type ProductKind = 'coins' | 'chat' | 'vip';
+export type ProductKind = 'coins' | 'chat' | 'vip' | 'founder';
 export interface Product {
   id: string;
   kind: ProductKind;
@@ -23,8 +23,13 @@ export const PRODUCTS: Product[] = [
   { id: 'chat_180d', kind: 'chat', name: 'Chat Pass — 6 months', priceCents: 599, chatDays: 180, tag: 'Best value' },
   { id: 'vip_30d', kind: 'vip', name: 'VIP Club — 30 days', priceCents: 199, vipDays: 30 },
   { id: 'vip_90d', kind: 'vip', name: 'VIP Club — 90 days', priceCents: 399, vipDays: 90, tag: 'Popular' },
+  { id: 'founder', kind: 'founder', name: 'Founder Pass', priceCents: 2999, tag: 'Limited' },
   { id: 'vip_180d', kind: 'vip', name: 'VIP Club — 180 days', priceCents: 699, vipDays: 180 },
 ];
 
 export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
 export const priceLabel = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+/** The Founder Pass: lifetime VIP and a Founder badge, for the first FOUNDER_CAP buyers, until FOUNDER_ENDS (whichever comes first). */
+export const FOUNDER_CAP = 50;
+export const FOUNDER_ENDS = Date.parse('2027-03-20T18:00:00Z');   // 9:00 am Alaska, 90 days after launch

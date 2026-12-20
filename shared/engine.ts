@@ -22,6 +22,7 @@ export interface Seat {
   level: number;
   bot: boolean;
   stats?: PublicStats;
+  founder?: boolean;   // bought the Founder Pass (set by the server, never by the player)
 }
 
 export interface TableSettings {

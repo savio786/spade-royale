@@ -94,7 +94,7 @@ export default function App() {
   const [banned, setBanned] = useState<string | null>(null);
   useEffect(() => net.on((m) => { if (m.t === 'notice') toast(m.message); else if (m.t === 'banned') setBanned(m.message); }), []);
   useEffect(() => { if (inApp) void pullGuestProgress(); }, [inApp]);
-  useEffect(() => { if (p.provider && net.status === 'online') net.hello(); }, [p.name, p.avatar, p.provider, p.chatUntil, p.vip]);
+  useEffect(() => { if (p.provider && net.status === 'online') net.hello(); }, [p.name, p.avatar, p.provider, p.chatUntil, p.vip, p.founder]);
   useEffect(() => {
     if (!inApp) return;
     loadPaymentConfig().then(() => { afterCheckoutReturn(); syncPurchases(); });

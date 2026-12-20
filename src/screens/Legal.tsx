@@ -109,7 +109,8 @@ function Terms() {
     <h2>Virtual coins — no real-money gambling</h2>
     <p>Coins, Chat Passes, trophies and other items are virtual and for entertainment only. They have no cash value, cannot be exchanged for money or prizes, and cannot be transferred or sold. Spade Haven is not a real-money gaming or gambling service.</p>
     <h2>Purchases</h2>
-    <p>Purchases of coins and Chat Passes are final once delivered, except where refunds are required by law or by the store you purchased through. Prices are shown before you pay.</p>
+    <p>Purchases of coins, Chat Passes, VIP Club and the Founder Pass are final once delivered, except where refunds are required by law or by the store you purchased through. Prices are shown before you pay.</p>
+    <p>The Founder Pass is a limited offer (50 passes, or until it ends, whichever comes first). "Lifetime" means for as long as Spade Haven is operated: it gives the account VIP Club benefits and a Founder badge, cannot be transferred, and ends if the game is closed or the account is closed for breaking these rules.</p>
     <h2>Fair play and conduct</h2>
     <ul>
       <li>No cheating, collusion between opponents, bots or automation, or exploiting bugs.</li>

@@ -27,6 +27,7 @@ export interface Profile {
   settings: { sound: boolean; fast: boolean; vibrate: boolean; fourColor?: boolean; bigCards?: boolean; chatOff?: boolean; calm?: boolean; music?: boolean; track?: string };
   lastTable: { bet: number; minPoints: number; maxPoints: number } | null;
   chatUntil: number;            // Chat Pass: ms epoch it runs until, -1 = lifetime, 0 = none
+  founder: number;              // Founder Pass number (1–50), 0 = not a founder
   vipUntil: number;             // VIP Club: ms epoch it runs until (paid on Stripe), 0 = none
   guestKey: string | null;      // guest account secret (server-side saved progress)
   guestCode: string | null;     // guest restore code shown to the player, e.g. K7QM-4XPT
@@ -132,6 +133,7 @@ function fresh(): Profile {
     lastTable: null,
     chatUntil: 0,
     vipUntil: 0,
+    founder: 0,
     guestKey: null,
     guestCode: null,
     updatedAt: 0,

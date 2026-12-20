@@ -6,7 +6,7 @@
 // Purchases are recorded here and handed to the player's device the next time it checks in.
 import { createHmac, timingSafeEqual } from 'crypto';
 import { loadJSON, saveJSON } from './storage';
-import { productById } from '../shared/products';
+import { productById, FOUNDER_CAP, FOUNDER_ENDS } from '../shared/products';
 
 const KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
 const STRIPE_BASE = (process.env.STRIPE_API_BASE || 'https://api.stripe.com').replace(/\/+$/, '');
@@ -20,11 +20,25 @@ export const paymentProvider = (): 'paypal' | 'stripe' | null => (stripeOn() ? '
 export const paymentsEnabled = () => paymentProvider() !== null;
 
 interface Grant { session: string; playerId: string; productId: string; at: number; claimed: boolean }
-interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number>; openFrom?: number; openUntil?: number } // ms epoch, -1 = lifetime
+interface Store { grants: Grant[]; chatUntil: Record<string, number>; vipUntil: Record<string, number>; founders?: string[]; openFrom?: number; openUntil?: number } // ms epoch, -1 = lifetime
 
 let store: Store = { grants: [], chatUntil: {}, vipUntil: {} };
-export async function initPayments() { store = { ...store, ...(await loadJSON('purchases', store)) }; store.vipUntil ??= {}; }
+export async function initPayments() { store = { ...store, ...(await loadJSON('purchases', store)) }; store.vipUntil ??= {}; store.founders ??= []; }
 const save = () => saveJSON('purchases', () => store);
+
+// ---- Founder Pass: lifetime VIP for the first FOUNDER_CAP buyers ----
+const holds = new Map<string, number>();   // player id -> until: a spot is held for someone on the checkout page for 30 minutes
+const HOLD_MS = 30 * 60_000;
+export const isFounder = (playerId: string) => !!store.founders?.includes(playerId);
+export const founderNumber = (playerId: string) => (store.founders?.indexOf(playerId) ?? -1) + 1;   // 1-based, 0 = not a founder
+export function founderInfo() {
+  const now = Date.now();
+  for (const [k, u] of holds) if (u <= now) holds.delete(k);
+  const taken = store.founders?.length ?? 0;
+  const held = [...holds.keys()].filter((k) => !isFounder(k)).length;
+  const left = Math.max(0, FOUNDER_CAP - taken - held);
+  return { cap: FOUNDER_CAP, taken, left, endsAt: FOUNDER_ENDS, open: now < FOUNDER_ENDS && left > 0 };
+}
 
 /** Server-side truth for chat when real payments are on. */
 const active = (u: number | undefined) => u === -1 || (typeof u === 'number' && u > Date.now());
@@ -64,6 +78,13 @@ export async function createCheckout(productId: string, playerId: string, return
   const p = productById(productId);
   if (!p) throw new Error('Unknown product');
   if (!/^https?:\/\/[^\s]+$/.test(returnUrl) || !playerId) throw new Error('Bad request');
+  if (p.kind === 'founder') {
+    if (isFounder(playerId)) throw new Error('You already have the Founder Pass. Thank you!');
+    if (Date.now() >= FOUNDER_ENDS) throw new Error('The Founder Pass is no longer on sale.');
+    const wasHeld = (holds.get(playerId) ?? 0) > Date.now();
+    if (!wasHeld && founderInfo().left <= 0) throw new Error('All 50 Founder Passes have been taken.');
+    holds.set(playerId, Date.now() + HOLD_MS);
+  }
   if (paymentProvider() === 'paypal') return paypalCheckout(p.id, playerId, returnUrl);
   const form = new URLSearchParams({
     mode: 'payment',
@@ -118,6 +139,13 @@ function record(session: string, playerId: string, productId: string) {
   if (p.kind === 'chat') {
     const cur = store.chatUntil[playerId] ?? 0;
     store.chatUntil[playerId] = p.chatDays === 0 || cur === -1 ? -1 : Math.max(cur, Date.now()) + p.chatDays! * 864e5;
+  }
+  if (p.kind === 'founder') {
+    // paid for: always delivered, even if the 50 spots filled while they were paying (the spot was held for them)
+    store.founders ??= [];
+    if (!store.founders.includes(playerId)) { store.founders.push(playerId); if (store.founders.length > FOUNDER_CAP) console.warn(`founder pass: ${store.founders.length} sold, more than the cap of ${FOUNDER_CAP}`); }
+    holds.delete(playerId);
+    store.vipUntil[playerId] = -1;   // VIP for life (it includes chat)
   }
   if (p.kind === 'vip') {
     const cur = store.vipUntil[playerId] ?? 0;
@@ -209,7 +237,7 @@ export function chatAccessUntil(playerId: string) {
 export function claim(playerId: string) {
   const out = store.grants.filter((g) => g.playerId === playerId && !g.claimed);
   const own = store.chatUntil[playerId] ?? 0, open = chatOpenUntil();
-  const paid = { chatUntil: own === -1 ? -1 : Math.max(own, open), vipUntil: store.vipUntil[playerId] ?? 0 };
+  const paid = { chatUntil: own === -1 ? -1 : Math.max(own, open), vipUntil: store.vipUntil[playerId] ?? 0, founder: founderNumber(playerId) };
   if (!out.length) return { grants: [], ...paid };
   out.forEach((g) => (g.claimed = true));
   save();

@@ -27,6 +27,9 @@ function apply(p: Product) {
     const bonus = profile.get().vip ? Math.round(p.coins! * 0.2) : 0;
     profile.addCoins(p.coins! + bonus);
     toast(`+${fmt(p.coins! + bonus)} coins`, 'coins');
+  } else if (p.kind === 'founder') {
+    profile.set({ vipUntil: -1, vip: true, founder: profile.get().founder || 1 });
+    toast('Welcome, Founder!');
   } else if (p.kind === 'vip') {
     profile.set((x) => { const vipUntil = Math.max(x.vipUntil, Date.now()) + p.vipDays! * 864e5; return { vipUntil, vip: true }; });
     toast('Welcome to the VIP Club!');
@@ -56,7 +59,7 @@ export async function loadPaymentConfig() {
 }
 function revokeUnpaid() {
   const p = profile.get();
-  if (p.chatUntil || p.vip || p.vipUntil) profile.set({ chatUntil: 0, vip: false, vipUntil: 0 });
+  if (p.chatUntil || p.vip || p.vipUntil || p.founder) profile.set({ chatUntil: 0, vip: false, vipUntil: 0, founder: 0 });
 }
 export const isTestMode = () => !realPayments && devTest();
 export const paymentsReady = () => realPayments;
@@ -106,11 +109,13 @@ export async function syncPurchases() {
   try {
     const r = await fetch(`${base}/api/purchases?id=${encodeURIComponent(profile.get().id)}`);
     if (!r.ok) return 0;
-    const j = (await r.json()) as { grants: { productId: string }[]; chatUntil: number; vipUntil?: number; credited?: number };   // credited: coins the server already put in your server-side balance
+    const j = (await r.json()) as { grants: { productId: string }[]; chatUntil: number; vipUntil?: number; founder?: number; credited?: number };   // credited: coins the server already put in your server-side balance
     for (const g of j.grants) { const p = productById(g.productId); if (p && p.kind === 'coins') apply(p); }
     // the server's record of what was paid is the truth for Chat Pass and VIP
     const vipUntil = j.vipUntil ?? 0, vip = vipUntil === -1 || vipUntil > Date.now(), cur = profile.get();
     if (cur.chatUntil !== j.chatUntil || cur.vipUntil !== vipUntil || cur.vip !== vip) profile.set({ chatUntil: j.chatUntil, vipUntil, vip });
+    if ((j.founder ?? 0) !== cur.founder) profile.set({ founder: j.founder ?? 0 });
+    if (j.grants.some((g) => productById(g.productId)?.kind === 'founder')) { toast(`Welcome, Founder #${j.founder}!`); sfx.coins(); }
     if (j.grants.some((g) => productById(g.productId)?.kind === 'chat')) toast('Chat unlocked');
     if (j.grants.some((g) => productById(g.productId)?.kind === 'vip')) toast('Welcome to the VIP Club!');
     if (j.credited) { toast(`+${fmt(j.credited)} coins`, 'coins'); sfx.coins(); }
@@ -167,4 +172,12 @@ export const store = {
 };
 export function useStoreRequest() {
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => req);
+}
+
+/** How many Founder Passes are left (the store shows it). null = could not ask the server. */
+export interface FounderInfo { cap: number; taken: number; left: number; endsAt: number; open: boolean }
+export async function loadFounderInfo(): Promise<FounderInfo | null> {
+  const base = apiBase();
+  if (!base) return null;
+  try { const r = await fetch(`${base}/api/founder`); return r.ok ? ((await r.json()) as FounderInfo) : null; } catch { return null; }
 }

@@ -668,7 +668,7 @@ function SeatView({ st, seat, pos, me, deadline, total, now, bubble, gifts, onGi
         <SeatGifts gifts={gifts} />
         {st.dealer === seat && st.phase !== 'waiting' && <span className="dealer" title={tr("Dealer")}>D</span>}
       </div>
-      {s && <div className="seat-name" onClick={onProfile} role="button" tabIndex={-1}>{s.name} <small>Lv {s.level}</small></div>}
+      {s && <div className="seat-name" onClick={onProfile} role="button" tabIndex={-1}>{s.name} <small>Lv {s.level}</small>{s.founder && <i className="founder-tag" title="Founder">★ FOUNDER</i>}</div>}
       {s && st.phase !== 'waiting' && (
         <div className="seat-pill" onClick={onProfile} role="button" aria-label={`${s.name}: ${st.bids[seat] === null ? 'no bid yet' : `${st.tricks[seat]} of ${st.bids[seat]} books`}`}>
           {st.bids[seat] === null ? '-/-' : st.bids[seat] === 0 ? <>{st.tricks[seat]}/<small>{st.blind?.[seat] ? 'BN' : 'NIL'}</small></> : `${st.tricks[seat]}/${st.bids[seat]}`}

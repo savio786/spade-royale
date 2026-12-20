@@ -29,7 +29,7 @@ import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned,
 import { cleanChat } from './profanity';
 import { initPoll, pollView, pollVote } from './poll';
 import { collectReferralCoins, initReferrals, redeemInvite, referralInfo } from './referrals';
-import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenUntil, chatOpenWindow, hasChatPass, initPayments, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
+import { claim, createCheckout, handleWebhook, chatAccessUntil, chatOpenUntil, chatOpenWindow, hasChatPass, initPayments, isFounder, founderInfo, isVip, paymentProvider, paymentsEnabled, paypalCapture, stripeConfirm } from './payments';
 
 const PORT = Number(process.env.PORT || 8787);
 const DIST = join(process.cwd(), 'dist');
@@ -460,7 +460,7 @@ function handle(c: Client, m: ClientMsg) {
   switch (m.t) {
     case 'hello': {
       const prevId = c.player?.id;
-      const p: PlayerHello = { id: String(m.player.id).slice(0, 64), name: String(m.player.name || 'Player').slice(0, 20), avatar: cleanAvatar(m.player.avatar), level: Number(m.player.level) || 1, chat: !!m.player.chat, stats: cleanStats(m.player.stats) };
+      const p: PlayerHello = { id: String(m.player.id).slice(0, 64), name: String(m.player.name || 'Player').slice(0, 20), avatar: cleanAvatar(m.player.avatar), level: Number(m.player.level) || 1, chat: !!m.player.chat, stats: cleanStats(m.player.stats), founder: isFounder(String(m.player.id).slice(0, 64)) || undefined };
       if (isBanned(p.id)) { c.player = null; send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* already closed */ } }, 300); return; }
       c.player = p;
       c.verified = false;
@@ -781,6 +781,7 @@ function api(req: import('http').IncomingMessage, res: import('http').ServerResp
   if (url.pathname.startsWith('/api/photo')) return photoApi(req, res, url);
   if (url.pathname.startsWith('/api/auth')) return authApi(req, res, url);
   if (url.pathname.startsWith('/api/referral')) return referralApi(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/founder') return json(res, 200, founderInfo());
   if (req.method === 'GET' && url.pathname === '/api/payments') return json(res, 200, { enabled: paymentsEnabled(), provider: paymentProvider() });
   if (req.method === 'GET' && url.pathname === '/api/purchases') {
     const id = String(url.searchParams.get('id') || '').slice(0, 64);
