@@ -304,7 +304,7 @@ export const MORE_PEOPLE: Record<string, string> = {
 export const MORE_CHARS: Record<string, string> = {
   a25: 'Dragon', a26: 'Elephant', a27: 'Red Panda', a28: 'Flamingo', a29: 'Wolf', a30: 'Turtle', a31: 'Cowboy', a32: 'Samurai',
   a33: 'Panda', a34: 'Lion', a35: 'Owl', a36: 'Penguin', a37: 'Koala', a38: 'Raccoon', a39: 'Bunny', a40: 'Parrot', a41: 'Hippo',
-  a42: 'Pirate', a43: 'Astronaut', a44: 'Wizard', a45: 'King of Spades', a46: 'Queen of Spades', a47: 'Spade King', a48: 'Spade Queen', a49: 'Dark Queen', a50: 'Blonde Queen',
+  a42: 'Pirate', a43: 'Astronaut', a44: 'Wizard', a45: 'King of Spades', a46: 'Queen of Spades', a47: 'Spade King', a48: 'Spade Queen', a49: 'Dark Queen',
 };
 export const MORE_PEOPLE_KEYS = Object.keys(MORE_PEOPLE);
 /** People first (most realistic), then animals and characters. */
