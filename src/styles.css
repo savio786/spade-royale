@@ -470,7 +470,7 @@ button.mode-card:hover { transform: translateY(-6px) scale(1.02); }
 @keyframes fromRight { from { transform: translate(460px, 0) scale(.6) rotate(20deg); opacity: .3; } }
 /* Played cards glide from the player's seat (animated in Table.tsx → TrickCards) */
 /* Cards are dealt into the hand at the start of each round */
-.hcard.deal { animation: dealIn .38s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.hcard.deal { animation: dealIn .42s cubic-bezier(.22,.8,.28,1) both; animation-delay: calc(var(--i, 0) * 32ms); will-change: translate, rotate, scale, opacity; }
 @keyframes dealIn { from { translate: 0 -380px; rotate: -12deg; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tcard, .hcard.deal { animation: none !important; } }
 .status-line { position: absolute; bottom: -8px; font: 400 24px var(--display); letter-spacing: 1.5px; color: #e2d6ff; text-shadow: 0 2px 4px rgba(0,0,0,.5); white-space: nowrap; }
@@ -1062,7 +1062,8 @@ button.mode-card:hover { transform: translateY(-6px) scale(1.02); }
 @media (hover: hover) { .fan .hcard.legal:hover { transform: translateY(-44px); } }
 .fan .hcard.dim::after { background: rgba(0,0,0,.4); }
 .fan .pcard.back { border-width: 5px; }
-@keyframes dealIn { from { translate: calc(var(--x, 0px) - 50%) -520px; rotate: 0deg; opacity: 0; } }
+/* cards leave the middle of the table (the deck) and glide down into the hand, growing as they arrive */
+@keyframes dealIn { 0% { translate: calc(var(--x, 0px) * .15 - 50%) -430px; rotate: 0deg; scale: .55; opacity: 0; } 25% { opacity: 1; } }
 
 /* your seat sits in front of your cards; other players get dark trick/bid pills */
 .seat-bottom.in-play { left: 50%; translate: -50% 0; bottom: -158px; z-index: 12; pointer-events: none; }
@@ -2524,7 +2525,7 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 @media (max-height: 520px), (max-width: 520px) {
   .table-screen:has(.bid-dlg) .bid-dlg { scale: 1; }
   /* cards in your hand are bigger than the cards played on the table, so they are easy to tap and the middle of the table stays clear */
-  .table-screen .fan .hcard { --w: 214px; }
+  .table-screen .fan .hcard { --w: 236px; }
   .table-screen .fan { bottom: 20px; }
   .table-screen:has(.bid-dlg) .fan { bottom: -14px; }
   .table-screen .tcard { --card-w: 104px; }
