@@ -175,8 +175,8 @@ export async function placeDetail(ip: string): Promise<string> {
       if (r) out = [r.city, r.region, country || r.country].filter(Boolean).join(', ');
     }
   } catch { /* keep the country */ }
-  if (placeCache.size > 5000) placeCache.clear();
-  placeCache.set(clean, out);
+  // an IPv6 answer without its city (table not ready yet) is not remembered, so the next look can fill it in
+  if (!clean.includes(':') || cachedV6(clean)) { if (placeCache.size > 5000) placeCache.clear(); placeCache.set(clean, out); }
   return out;
 }
 

@@ -42,11 +42,13 @@ async function ensureTable(): Promise<boolean> {
   building ??= (async () => {
     try { if ((await stat(flat)).size > 50_000_000) return (ready = true); } catch { /* not unpacked yet */ }
     try {
+      console.log('geo6: unpacking the address table');
       const tmp = `${flat}.${process.pid}.tmp`;
       await new Promise<void>((res, rej) => { const w = createWriteStream(tmp); createReadStream(gzFile()).pipe(createGunzip()).pipe(w); w.on('finish', () => res()); w.on('error', rej); });
       await rename(tmp, flat);
+      console.log('geo6: address table ready');
       return (ready = true);
-    } catch { building = null; return false; }
+    } catch (e) { console.log('geo6: unpack failed:', (e as Error).message); building = null; return false; }
   })();
   return building;
 }
@@ -82,7 +84,7 @@ async function findInFile(n: bigint): Promise<string> {
 /** City and state for IPv6 addresses ("" when unknown or while the table is still being unpacked after a restart). */
 export async function lookupV6(ips: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const ok = ready || (await Promise.race([ensureTable(), new Promise<boolean>((r) => setTimeout(() => r(false), 4000))]));
+  const ok = ready || (await Promise.race([ensureTable(), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]));
   for (const ip of new Set(ips)) {
     const c = cache.get(ip); if (c !== undefined) { out.set(ip, c); continue; }
     const n = v6ToBig(ip); if (n === null) { out.set(ip, ''); continue; }
