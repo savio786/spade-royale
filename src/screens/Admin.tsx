@@ -7,8 +7,8 @@ interface Data { total: number; withEmail: number; byKind: Record<string, number
 interface Rep { n: number; at: number; byName: string; targetId: string; targetName: string; reason: string; note: string; targetBanned: boolean; targetMuted?: boolean }
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
-interface PlayerAddr { id: string; name: string; banned: boolean; ips: { ip: string; at: number }[] }
-interface IpGroup { ip: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
+interface PlayerAddr { id: string; name: string; banned: boolean; ips: { ip: string; at: number; place?: string }[] }
+interface IpGroup { ip: string; place?: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
 type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'addrs' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
@@ -338,13 +338,13 @@ export function AdminPage() {
             </>)}
 
             {tab === 'addrs' && (<>
-              <p>The internet address (IP) each player connected from, newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
+              <p>The internet address (IP) each player connected from and the country it belongs to (approximate: phone networks and VPNs can show a different country), newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
               {addrs.length === 0 && <p style={{ opacity: .7 }}>No addresses recorded yet.</p>}
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{addrs.map((r) => (
                   <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: r.banned ? 'rgba(255,90,90,.12)' : undefined }}>
                     <td style={td}><b>{r.name}</b>{r.banned ? ' (suspended)' : ''}</td>
-                    <td style={td}>{r.ips.map((x) => <div key={x.ip}><code>{x.ip}</code> <small style={{ opacity: .7 }}>last seen {new Date(x.at).toLocaleString()}</small></div>)}</td></tr>
+                    <td style={td}>{r.ips.map((x) => <div key={x.ip}><code>{x.ip}</code>{x.place ? <> · <b>{x.place}</b></> : null} <small style={{ opacity: .7 }}>last seen {new Date(x.at).toLocaleString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 
@@ -354,7 +354,7 @@ export function AdminPage() {
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{ips.map((g) => (
                   <tr key={g.ip} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: g.accounts.some((a) => a.banned) ? 'rgba(255,90,90,.12)' : undefined }}>
-                    <td style={td}><small style={{ opacity: .7 }}>{g.ip}</small>{g.accounts.some((a) => a.banned) ? <><br /><b style={{ color: '#ff8a8a' }}>includes a suspended account</b></> : null}</td>
+                    <td style={td}><small style={{ opacity: .7 }}>{g.ip}</small>{g.place ? <><br /><b>{g.place}</b></> : null}{g.accounts.some((a) => a.banned) ? <><br /><b style={{ color: '#ff8a8a' }}>includes a suspended account</b></> : null}</td>
                     <td style={td}>{g.accounts.map((a) => <div key={a.id}><b>{a.name}</b>{a.banned ? ' (suspended)' : a.muted ? ' (chat off)' : ''} <small style={{ opacity: .7 }}>last seen {new Date(a.last).toLocaleDateString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}

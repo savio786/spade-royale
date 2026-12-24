@@ -1,5 +1,6 @@
 // Suspended accounts and player reports (kept in the same storage as the leaderboard).
 import { loadJSON, saveJSON } from './storage';
+import geoip from 'geoip-country';
 
 export interface Ban { name: string; reason: string; at: number; email?: string }
 export interface Report { n: number; at: number; byId: string; byName: string; targetId: string; targetName: string; reason: string; note: string }
@@ -146,6 +147,11 @@ export function noteIp(id: string, ip: string) {
   store.ips[id] = list.sort((a, b) => b.at - a.at).slice(0, IP_PER_ACCOUNT);
   save();
 }
+/** The country an address belongs to (approximate, looked up on this server; nothing is sent anywhere). */
+export function placeOf(ip: string): string {
+  try { const r = geoip.lookup(String(ip).replace(/^::ffff:/, '')); return r?.name || r?.country || ''; } catch { return ''; }
+}
+
 /** Every account's recent addresses (owner-only view), newest player first. */
 export function allIps() {
   const now = Date.now(), out: { id: string; list: { ip: string; at: number }[] }[] = [];
