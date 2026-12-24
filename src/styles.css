@@ -1603,6 +1603,11 @@ body.calm .table-shape .aurora { opacity: .55; }
 .fan { transition: bottom .35s ease; }
 .table-screen:has(.bid-dlg) .fan { bottom: 30px; }
 .table-screen:has(.bid-dlg) .bid-dlg { scale: .78; transform-origin: 50% 0; }
+/* computer screens: the bid box sits higher and the hand lower while bidding, so the box never hides the numbers on the cards */
+@media (hover: hover) and (min-width: 521px) and (min-height: 521px) {
+  .table-screen:has(.bid-dlg) .fan { bottom: -44px; }
+  .table-screen:has(.bid-dlg) .bid-dlg { top: 132px; }
+}
 /* phones and tablets (no mouse to lift cards on hover): keep the whole hand in view during play as well */
 @media (hover: none), (orientation: portrait) {
   .table-screen .fan { bottom: 58px; }
