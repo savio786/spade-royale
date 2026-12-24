@@ -7,8 +7,9 @@ interface Data { total: number; withEmail: number; byKind: Record<string, number
 interface Rep { n: number; at: number; byName: string; targetId: string; targetName: string; reason: string; note: string; targetBanned: boolean; targetMuted?: boolean }
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
+interface PlayerAddr { id: string; name: string; banned: boolean; ips: { ip: string; at: number }[] }
 interface IpGroup { ip: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'addrs' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
@@ -42,6 +43,7 @@ export function AdminPage() {
   const [bans, setBans] = useState<BanRow[]>([]);
   const [mutes, setMutes] = useState<MuteRow[]>([]);
   const [ips, setIps] = useState<IpGroup[]>([]);
+  const [addrs, setAddrs] = useState<PlayerAddr[]>([]);
   const [reason, setReason] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
@@ -90,6 +92,7 @@ export function AdminPage() {
       if (t === 'announce') setAnn(await call('/api/admin/announce'));
       if (t === 'chat') { const c = (await call('/api/admin/chat')) as { rows: ChatRow[]; open?: { from: number; until: number } | null }; setChatRows(c.rows); setChatOpen(c.open ?? null); }
       if (t === 'muted') setMutes(((await call('/api/admin/muted')) as { rows: MuteRow[] }).rows);
+      if (t === 'addrs') setAddrs(((await call('/api/admin/allips')) as { rows: PlayerAddr[] }).rows);
       if (t === 'ips') setIps(((await call('/api/admin/ips')) as { rows: IpGroup[] }).rows);
       if (t === 'suspended') setBans(((await call('/api/admin/bans')) as { rows: BanRow[] }).rows);
       setAuthed(true);
@@ -156,7 +159,7 @@ export function AdminPage() {
         ) : (
           <>
             <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins'], ['announce', 'Email everyone'], ['chatlog', 'Chat log']] as [Tab, string][]).map(([t, l]) => (
+              {([['players', 'Players'], ['find', 'Find a player'], ['reports', `Reports${reports.length ? ` (${reports.length})` : ''}`], ['review', 'Review'], ['chat', 'Chat on'], ['muted', 'Chat off'], ['addrs', 'Player addresses'], ['ips', 'Shared addresses'], ['suspended', 'Suspended'], ['stats', 'Stats'], ['coins', 'Coins'], ['announce', 'Email everyone'], ['chatlog', 'Chat log']] as [Tab, string][]).map(([t, l]) => (
                 <button key={t} className={`pill small-pill ${tab === t ? 'gold' : ''}`} onClick={() => go(t)}>{l}</button>
               ))}
               <button className="pill small-pill" onClick={() => void refresh()}>Refresh</button>
@@ -331,6 +334,17 @@ export function AdminPage() {
                 <tbody>{mutes.map((m) => (
                   <tr key={m.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}><b>{m.name}</b>{m.auto ? <><br /><small style={{ opacity: .7 }}>automatic</small></> : null}{m.until ? <><br /><small style={{ opacity: .7 }}>back on {new Date(m.until).toLocaleString()}</small></> : null}</td><td style={td}>{m.reason || '—'}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(m.at)}</td>
                     <td style={td}><button className="pill small-pill" onClick={() => void act('/api/admin/unmute', { id: m.id }, `${m.name} has their chat back.`)}>Give chat back</button></td></tr>
+                ))}</tbody></table></div>
+            </>)}
+
+            {tab === 'addrs' && (<>
+              <p>The internet address (IP) each player connected from, newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
+              {addrs.length === 0 && <p style={{ opacity: .7 }}>No addresses recorded yet.</p>}
+              <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
+                <tbody>{addrs.map((r) => (
+                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: r.banned ? 'rgba(255,90,90,.12)' : undefined }}>
+                    <td style={td}><b>{r.name}</b>{r.banned ? ' (suspended)' : ''}</td>
+                    <td style={td}>{r.ips.map((x) => <div key={x.ip}><code>{x.ip}</code> <small style={{ opacity: .7 }}>last seen {new Date(x.at).toLocaleString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 

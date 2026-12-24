@@ -146,6 +146,13 @@ export function noteIp(id: string, ip: string) {
   store.ips[id] = list.sort((a, b) => b.at - a.at).slice(0, IP_PER_ACCOUNT);
   save();
 }
+/** Every account's recent addresses (owner-only view), newest player first. */
+export function allIps() {
+  const now = Date.now(), out: { id: string; list: { ip: string; at: number }[] }[] = [];
+  for (const [id, list] of Object.entries(store.ips ?? {})) { const l = list.filter((x) => now - x.at < IP_KEEP_MS).sort((a, b) => b.at - a.at); if (l.length) out.push({ id, list: l }); }
+  return out.sort((a, b) => b.list[0].at - a.list[0].at);
+}
+
 /** Addresses used by two or more accounts in the last 30 days, with who and when. */
 export function sharedIpGroups() {
   const now = Date.now(), by = new Map<string, { id: string; at: number }[]>();
