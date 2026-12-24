@@ -2529,6 +2529,8 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
   .table-screen .fan { bottom: 2px; }
   .table-screen:has(.bid-dlg) .fan { bottom: -52px; }
   .table-screen .tcard { --card-w: 138px; }
+  body.ios .table-screen .fan .hcard { --w: 250px; }
+  body.ios .table-screen:has(.bid-dlg) .fan { bottom: -64px; }
   .table-screen:has(.bid-dlg) .bid-dlg { top: 66px; padding-bottom: 8px; }
   .table-screen .bid-dlg .bd-grid { gap: 10px 12px; }
   .table-screen .bid-dlg .bd-tile { height: 84px; }
@@ -2595,3 +2597,10 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
   .table-screen .table-shape .ts-neon { opacity: .9; }
   .fan .hcard { transition: translate .22s ease-out, rotate .22s ease-out, transform .12s; }
 }
+
+/* iPhone: lighter card animation (no scaling or big shadows while cards move) so dealing and playing stay smooth in Safari */
+body.ios .hcard.deal { animation: dealInLite .3s ease-out both; animation-delay: calc(var(--i, 0) * 24ms); will-change: translate, opacity; }
+@keyframes dealInLite { 0% { translate: calc(var(--x, 0px) * .15 - 50%) -300px; opacity: 0; } 100% { opacity: 1; } }
+body.ios .fan .hcard, body.ios .tcard { box-shadow: 0 0 0 1px rgba(0,0,0,.25); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+body.ios .fan .hcard.legal { box-shadow: 0 0 0 3px var(--gold); }
+body.ios .fan .hcard { transition: translate .18s ease-out, rotate .18s ease-out, transform .1s; }

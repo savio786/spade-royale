@@ -212,6 +212,8 @@ function Stage({ children }: { children: React.ReactNode }) {
   // A phone (short side of the window 500px or less): sign-in forms, pop-ups and links are drawn larger so they are easy to tap
   const phone = Math.min(window.innerWidth, window.innerHeight) <= 500;
   useEffect(() => { document.body.classList.toggle('phone', phone); }, [phone]);
+  // iPhones (and iPads) get their own card sizes and lighter card animation
+  useEffect(() => { const ua = navigator.userAgent; document.body.classList.toggle('ios', /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)); }, []);
   return (
     <div className="stage-outer felt-bg">
       <div className="stage" style={{ width: d.W, height: d.H, transform: `translate(-50%, -50%)${d.rotated ? ' rotate(90deg)' : ''} scale(${d.s})` }}>{children}</div>

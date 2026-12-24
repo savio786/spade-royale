@@ -621,7 +621,7 @@ function TrickCards({ st, rel }: { st: PublicState; rel: (seat: number) => strin
         // transform only: animating a shadow repaints every frame, which made cards stutter on iPhones
         { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? handScale : 0.5})` },
         { transform: end.t },
-      ], { duration: mine ? 480 : 620, easing: 'cubic-bezier(.22,.85,.3,1)' });
+      ], { duration: document.body.classList.contains('ios') ? (mine ? 380 : 480) : (mine ? 480 : 620), easing: 'cubic-bezier(.22,.85,.3,1)' });
       if (mine) playedFrom.at = 0;
     });
     // trick won: after a short look the four cards gather in the middle and fade, and the winner's picture glows
