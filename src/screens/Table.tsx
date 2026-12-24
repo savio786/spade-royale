@@ -617,11 +617,17 @@ function TrickCards({ st, rel }: { st: PublicState; rel: (seat: number) => strin
       // your own card leaves your hand at the hand card's size and settles to the (smaller, on phones) size of a card on the table
       const handScale = mine && playedFrom.w && el.offsetWidth ? playedFrom.w / el.offsetWidth : 1;
       const tilt = pos === 'left' ? -24 : pos === 'right' ? 24 : pos === 'top' ? 12 : 0;
-      el.animate([
+      const ios = document.body.classList.contains('ios');
+      // iPhone: 3D translate keeps the card on the graphics chip, and an opponent's card starts closer to full size so Safari doesn't redraw it while it grows
+      const startScale = mine ? handScale : ios ? 0.75 : 0.5;
+      const mv = ios ? `translate3d(${d.x + end.x}px, ${d.y + end.y}px, 0)` : `translate(${d.x + end.x}px, ${d.y + end.y}px)`;
+      if (ios) el.style.willChange = 'transform';
+      const anim = el.animate([
         // transform only: animating a shadow repaints every frame, which made cards stutter on iPhones
-        { transform: `translate(${d.x + end.x}px, ${d.y + end.y}px) rotate(${tilt}deg) scale(${mine ? handScale : 0.5})` },
+        { transform: `${mv} rotate(${tilt}deg) scale(${startScale})` },
         { transform: end.t },
-      ], { duration: document.body.classList.contains('ios') ? (mine ? 380 : 480) : (mine ? 480 : 620), easing: 'cubic-bezier(.22,.85,.3,1)' });
+      ], { duration: ios ? (mine ? 340 : 440) : (mine ? 480 : 620), easing: 'cubic-bezier(.22,.85,.3,1)' });
+      if (ios) anim.onfinish = () => { el.style.willChange = ''; };
       if (mine) playedFrom.at = 0;
     });
     // trick won: after a short look the four cards gather in the middle and fade, and the winner's picture glows

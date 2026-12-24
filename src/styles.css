@@ -2604,8 +2604,9 @@ body.phone .connecting-help .pill { min-height: 88px; font-size: 38px; padding: 
 }
 
 /* iPhone: lighter card animation (no scaling or big shadows while cards move) so dealing and playing stay smooth in Safari */
-body.ios .hcard.deal { animation: dealInLite .3s ease-out both; animation-delay: calc(var(--i, 0) * 24ms); will-change: translate, opacity; }
-@keyframes dealInLite { 0% { translate: calc(var(--x, 0px) * .15 - 50%) -300px; opacity: 0; } 100% { opacity: 1; } }
+/* the dealt cards glide on the phone's graphics chip: one plain transform (no separate translate/rotate/scale to recalculate) and fading only, so Safari never repaints a card while it flies */
+body.ios .hcard.deal { animation: dealInLite .34s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i, 0) * 22ms); will-change: transform, opacity; }
+@keyframes dealInLite { 0% { transform: translate3d(calc(var(--x, 0px) * -.85), -280px, 0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate3d(0, 0, 0); opacity: 1; } }
 body.ios .fan .hcard, body.ios .tcard { box-shadow: 0 0 0 1px rgba(0,0,0,.25); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 body.ios .fan .hcard.legal { box-shadow: 0 0 0 3px var(--gold); }
 body.ios .fan .hcard { transition: translate .18s ease-out, rotate .18s ease-out, transform .1s; }
