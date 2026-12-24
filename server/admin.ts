@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { exportAll, listRecords } from './storage';
 import { setWalletOn, topBalances, walletOn } from './wallet';
 import type { Account } from './accounts';
-import { warmPlaces, placeDetail, allIps, sharedIpGroups, ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
+import { playerModeration, warmPlaces, placeDetail, allIps, sharedIpGroups, ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
 import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
@@ -40,7 +40,7 @@ const acctId = (id: unknown) => String(id ?? '').slice(0, 64);
 export async function adminApi(req: IncomingMessage, res: ServerResponse, url: URL, ip: string, onBan: (id: string) => void, onWallet: () => void = () => {}, onClearChat: () => void = () => {}) {
   if (!adminEnabled) return json(res, 404, { error: 'not found' });
   const p = url.pathname;
-  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/allips', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat', '/api/admin/chatlog'].includes(p))
+  const known = (req.method === 'GET' && ['/api/admin/users', '/api/admin/find', '/api/admin/bans', '/api/admin/reports', '/api/admin/muted', '/api/admin/ips', '/api/admin/allips', '/api/admin/player', '/api/admin/backup', '/api/admin/analytics', '/api/admin/wallet', '/api/admin/announce', '/api/admin/review', '/api/admin/chat', '/api/admin/chatlog'].includes(p))
     || (req.method === 'POST' && ['/api/admin/ban', '/api/admin/unban', '/api/admin/wipe', '/api/admin/mute', '/api/admin/unmute', '/api/admin/gift', '/api/admin/chatday', '/api/admin/chatopen', '/api/admin/clearchat', '/api/admin/announce', '/api/admin/reports/dismiss', '/api/admin/wallet'].includes(p));
   if (!known) return json(res, 404, { error: 'not found' });
   const f = fails.get(ip);
@@ -97,6 +97,17 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     return json(res, 200, { rows, open: chatOpenWindow() });
   }
   if (p === '/api/admin/review') return json(res, 200, reviewReport(accounts));
+  if (p === '/api/admin/player') {   // one player's whole picture: account, games, addresses with places, reports, mute/suspension, latest chat
+    const id = String(url.searchParams.get('id') || '').trim();
+    const a = accounts.find((x) => x.id === id);
+    if (!a) return json(res, 404, { error: 'Player not found.' });
+    const m = playerModeration(id);
+    await warmPlaces(m.ips.map((x) => x.ip));
+    const ips = await Promise.all(m.ips.map(async (x) => ({ ...x, place: await placeDetail(x.ip) })));
+    const st = ((a.profile as Record<string, unknown> | null)?.stats ?? {}) as Record<string, number>;
+    const chat = searchChatLog({ player: id, limit: 30 }).rows;
+    return json(res, 200, { id, name: a.name, kind: a.kind ?? 'guest', email: a.email ?? '', joined: a.createdAt || 0, lastSaved: a.updatedAt || 0, played: Number(st.played) || 0, won: Number(st.won) || 0, ban: m.ban, mute: m.mute, reportsAgainst: m.reportsAgainst, reportsMade: m.reportsMade, ips, chat });
+  }
   if (p === '/api/admin/allips') {   // owner-only: each player's recent addresses
     const byId = new Map(accounts.map((a) => [a.id, a]));
     const list = allIps().slice(0, 300);

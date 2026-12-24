@@ -52,6 +52,10 @@ export function addReport(r: { byId: string; byName: string; targetId: string; t
   return null;
 }
 export const listReports = () => store.reports;
+/** Everything the moderation record holds about one player (owner-only). */
+export function playerModeration(id: string) {
+  return { ban: store.bans[id] ?? null, mute: isMuted(id) ? store.muted[id] ?? null : null, reportsAgainst: store.reports.filter((r) => r.targetId === id).slice(0, 30), reportsMade: store.reports.filter((r) => r.byId === id && r.byId !== 'system').length, ips: (store.ips?.[id] ?? []).slice(0, 8) };
+}
 export function dismissReport(n: number) { store.reports = store.reports.filter((r) => r.n !== n); save(); }
 
 // ---- chat muting ----

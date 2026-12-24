@@ -8,8 +8,12 @@ interface Rep { n: number; at: number; byName: string; targetId: string; targetN
 interface BanRow { id: string; name: string; reason: string; at: number; email?: string }
 interface MuteRow { id: string; name: string; reason: string; at: number; auto?: boolean; until?: number }
 interface PlayerAddr { id: string; name: string; banned: boolean; ips: { ip: string; at: number; place?: string }[] }
+interface Prof { id: string; name: string; kind: string; email: string; joined: number; lastSaved: number; played: number; won: number;
+  ban: { name: string; reason: string; at: number } | null; mute: { reason: string; at: number; auto?: boolean; until?: number } | null;
+  reportsAgainst: { n: number; at: number; byName: string; reason: string; note: string }[]; reportsMade: number;
+  ips: { ip: string; at: number; place?: string }[]; chat: { at: number; where: string; text: string; hid?: boolean }[] }
 interface IpGroup { ip: string; place?: string; accounts: { id: string; name: string; last: number; banned: boolean; muted: boolean }[] }
-type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'addrs' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
+type Tab = 'players' | 'find' | 'reports' | 'review' | 'chat' | 'muted' | 'ips' | 'addrs' | 'profile' | 'suspended' | 'stats' | 'coins' | 'announce' | 'chatlog';
 interface ReviewRow { id: string; name: string; kind: string; email: string; banned: boolean; muted: boolean; week: number; allTime: number; botWins: number; onlineWins: number; signals: { k: string; text: string }[] }
 interface ChatRow { id: string; name: string; kind: string; email: string; pass: boolean; passUntil: number; vip: boolean; vipUntil: number; paid: boolean }
 interface Review { week: string; typical: number; auditSince: number; rows: ReviewRow[] }
@@ -44,6 +48,7 @@ export function AdminPage() {
   const [mutes, setMutes] = useState<MuteRow[]>([]);
   const [ips, setIps] = useState<IpGroup[]>([]);
   const [addrs, setAddrs] = useState<PlayerAddr[]>([]);
+  const [prof, setProf] = useState<Prof | null>(null);
   const [reason, setReason] = useState('');
   const [stats, setStats] = useState<Stats | null>(null);
   const [wallet, setWallet] = useState<WalletInfo | null>(null);
@@ -99,6 +104,13 @@ export function AdminPage() {
     } catch (e) { setErr((e as Error).message); if (!authed) setAuthed(false); }
     setBusy(false);
   }, [call, tab, q, authed, guests]);
+
+  const openProfile = async (id: string) => {
+    setErr(''); setProf(null); setTab('profile'); setBusy(true);
+    try { setProf((await call(`/api/admin/player?id=${encodeURIComponent(id)}`)) as Prof); } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  const nameLink = (id: string, name: string) => <button onClick={() => void openProfile(id)} style={{ background: 'none', border: 0, padding: 0, color: '#ffd76a', font: 'inherit', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>{name}</button>;
 
   const act = async (path: string, body: unknown, done: string) => {
     setErr(''); setMsg('');
@@ -222,7 +234,7 @@ export function AdminPage() {
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <thead><tr style={{ borderBottom: '2px solid #6f7bd6' }}><th style={th}>Name</th><th style={th}>Email</th><th style={th}>Sign-in</th><th style={th}>Joined</th><th style={th}>Last saved</th><th style={th}></th></tr></thead>
                 <tbody>{shown.map((r) => (
-                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}>{r.name}{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}</td><td style={td}>{r.email || '—'}</td><td style={td}>{KIND[r.kind] ?? r.kind}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(r.joined)}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(r.lastSaved)}</td><td style={td}>{actions(r)}</td></tr>
+                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}>{nameLink(r.id, r.name)}{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}</td><td style={td}>{r.email || '—'}</td><td style={td}>{KIND[r.kind] ?? r.kind}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(r.joined)}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{date(r.lastSaved)}</td><td style={td}>{actions(r)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 
@@ -235,7 +247,7 @@ export function AdminPage() {
               </form>
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15, marginTop: 10 }}>
                 <tbody>{found.map((r) => (
-                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}>{r.name}{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}</td><td style={td}>{r.email || '—'}</td><td style={td}>{KIND[r.kind] ?? r.kind}</td><td style={td}>{actions(r)}</td></tr>
+                  <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}><td style={td}>{nameLink(r.id, r.name)}{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}</td><td style={td}>{r.email || '—'}</td><td style={td}>{KIND[r.kind] ?? r.kind}</td><td style={td}>{actions(r)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 
@@ -246,7 +258,7 @@ export function AdminPage() {
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{reports.map((r) => (
                   <tr key={r.n} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}>
-                    <td style={td}><b>{r.targetName}</b>{r.targetBanned ? ' 🚫' : ''}<br /><small style={{ opacity: .7 }}>reported by {r.byName} · {date(r.at)}</small></td>
+                    <td style={td}>{nameLink(r.targetId, r.targetName)}{r.targetBanned ? ' 🚫' : ''}<br /><small style={{ opacity: .7 }}>reported by {r.byName} · {date(r.at)}</small></td>
                     <td style={td}>{r.reason}{r.note ? <><br /><i>“{r.note}”</i></> : null}</td>
                     <td style={td}><span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {actions({ id: r.targetId, name: r.targetName, banned: r.targetBanned, muted: r.targetMuted })}
@@ -263,7 +275,7 @@ export function AdminPage() {
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{(review?.rows ?? []).map((r) => (
                   <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)' }}>
-                    <td style={td}><b>{r.name}</b>{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}<br /><small style={{ opacity: .7 }}>{KIND[r.kind] ?? r.kind}{r.email ? ` · ${r.email}` : ''}</small></td>
+                    <td style={td}>{nameLink(r.id, r.name)}{r.banned ? ' 🚫' : ''}{r.muted ? ' 🔇' : ''}<br /><small style={{ opacity: .7 }}>{KIND[r.kind] ?? r.kind}{r.email ? ` · ${r.email}` : ''}</small></td>
                     <td style={td}>This week {r.week.toLocaleString('en-US')}<br /><small style={{ opacity: .7 }}>all-time {r.allTime.toLocaleString('en-US')}</small></td>
                     <td style={td}>{r.signals.map((x, i) => <div key={i} style={{ marginBottom: 4 }}>⚑ {x.text}</div>)}</td>
                     <td style={td}>{actions({ id: r.id, name: r.name, banned: r.banned, muted: r.muted })}</td></tr>
@@ -304,7 +316,7 @@ export function AdminPage() {
                   <thead><tr><th style={th}>When</th><th style={th}>Player</th><th style={th}>Where</th><th style={th}>Message</th></tr></thead>
                   <tbody>{clRows.map((l, i) => (
                     <tr key={i} style={{ borderTop: '1px solid #2a2f6a' }}>
-                      <td style={td}>{date(l.at)}</td><td style={td}>{l.name}</td><td style={td}>{l.where}</td><td style={td}>{l.text}{l.hid ? ' (hidden)' : ''}</td>
+                      <td style={td}>{date(l.at)}</td><td style={td}>{nameLink(l.id, l.name)}</td><td style={td}>{l.where}</td><td style={td}>{l.text}{l.hid ? ' (hidden)' : ''}</td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -337,13 +349,34 @@ export function AdminPage() {
                 ))}</tbody></table></div>
             </>)}
 
+            {tab === 'profile' && (<>
+              {!prof && !busy && !err && <p style={{ opacity: .7 }}>Tap a player's name anywhere in these tabs to see their whole picture here.</p>}
+              {prof && (<>
+                <h3 style={{ marginBottom: 4 }}>{prof.name}{prof.ban ? ' 🚫 suspended' : ''}{prof.mute ? ' 🔇 chat off' : ''}</h3>
+                <p style={{ marginTop: 0, opacity: .85 }}>
+                  {KIND[prof.kind] ?? prof.kind}{prof.email ? ` · ${prof.email}` : ''} · joined {prof.joined ? new Date(prof.joined).toLocaleDateString() : '—'} · last saved {prof.lastSaved ? new Date(prof.lastSaved).toLocaleString() : '—'}<br />
+                  Games played: <b>{prof.played.toLocaleString('en-US')}</b> · won: <b>{prof.won.toLocaleString('en-US')}</b> · reports made by them: <b>{prof.reportsMade}</b>
+                </p>
+                {reasonBox}
+                <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{actions({ id: prof.id, name: prof.name, banned: !!prof.ban, muted: !!prof.mute })}</span>
+                {prof.ban && <p><b>Suspended</b> {date(prof.ban.at)}: {prof.ban.reason || 'no reason written'}</p>}
+                {prof.mute && <p><b>Chat off</b> {date(prof.mute.at)}{prof.mute.auto ? ' (automatic)' : ''}: {prof.mute.reason || 'no reason written'}{prof.mute.until ? ` · back on ${new Date(prof.mute.until).toLocaleString()}` : ''}</p>}
+                <h4>Addresses</h4>
+                {prof.ips.length === 0 ? <p style={{ opacity: .7 }}>None recorded in the last 30 days.</p> : prof.ips.map((x) => <div key={x.ip}><code>{x.ip}</code>{x.place ? <> · <b>{x.place}</b></> : null} <small style={{ opacity: .7 }}>last seen {new Date(x.at).toLocaleString()}</small></div>)}
+                <h4>Reports against them ({prof.reportsAgainst.length})</h4>
+                {prof.reportsAgainst.length === 0 ? <p style={{ opacity: .7 }}>None.</p> : prof.reportsAgainst.map((r) => <div key={r.n} style={{ marginBottom: 6 }}><small style={{ opacity: .7 }}>{date(r.at)} · by {r.byName}</small><br />{r.reason}{r.note ? <i> “{r.note}”</i> : null}</div>)}
+                <h4>Latest typed chat ({prof.chat.length})</h4>
+                {prof.chat.length === 0 ? <p style={{ opacity: .7 }}>No typed chat in the last 14 days.</p> : prof.chat.map((l, i) => <div key={i}><small style={{ opacity: .7 }}>{date(l.at)} · {l.where}</small> {l.text}{l.hid ? ' (hidden)' : ''}</div>)}
+              </>)}
+            </>)}
+
             {tab === 'addrs' && (<>
               <p>The internet address (IP) each player connected from and the place it belongs to: city, state and country when known (approximate: it shows where the internet provider is, and phone networks and VPNs can show a different place), newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
               {addrs.length === 0 && <p style={{ opacity: .7 }}>No addresses recorded yet.</p>}
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{addrs.map((r) => (
                   <tr key={r.id} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: r.banned ? 'rgba(255,90,90,.12)' : undefined }}>
-                    <td style={td}><b>{r.name}</b>{r.banned ? ' (suspended)' : ''}</td>
+                    <td style={td}>{nameLink(r.id, r.name)}{r.banned ? ' (suspended)' : ''}</td>
                     <td style={td}>{r.ips.map((x) => <div key={x.ip}><code>{x.ip}</code>{x.place ? <> · <b>{x.place}</b></> : null} <small style={{ opacity: .7 }}>last seen {new Date(x.at).toLocaleString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
@@ -355,7 +388,7 @@ export function AdminPage() {
                 <tbody>{ips.map((g) => (
                   <tr key={g.ip} style={{ borderBottom: '1px solid rgba(255,255,255,.12)', background: g.accounts.some((a) => a.banned) ? 'rgba(255,90,90,.12)' : undefined }}>
                     <td style={td}><small style={{ opacity: .7 }}>{g.ip}</small>{g.place ? <><br /><b>{g.place}</b></> : null}{g.accounts.some((a) => a.banned) ? <><br /><b style={{ color: '#ff8a8a' }}>includes a suspended account</b></> : null}</td>
-                    <td style={td}>{g.accounts.map((a) => <div key={a.id}><b>{a.name}</b>{a.banned ? ' (suspended)' : a.muted ? ' (chat off)' : ''} <small style={{ opacity: .7 }}>last seen {new Date(a.last).toLocaleDateString()}</small></div>)}</td></tr>
+                    <td style={td}>{g.accounts.map((a) => <div key={a.id}>{nameLink(a.id, a.name)}{a.banned ? ' (suspended)' : a.muted ? ' (chat off)' : ''} <small style={{ opacity: .7 }}>last seen {new Date(a.last).toLocaleDateString()}</small></div>)}</td></tr>
                 ))}</tbody></table></div>
             </>)}
 
