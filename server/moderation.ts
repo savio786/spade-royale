@@ -2,6 +2,7 @@
 import { loadJSON, saveJSON } from './storage';
 import geoip from 'geoip-country';
 import fastGeo from 'fast-geoip';
+import { cachedV6, lookupV6 } from './geo6';
 
 export interface Ban { name: string; reason: string; at: number; email?: string }
 export interface Report { n: number; at: number; byId: string; byName: string; targetId: string; targetName: string; reason: string; note: string }
@@ -154,6 +155,11 @@ export function placeOf(ip: string): string {
 }
 
 const placeCache = new Map<string, string>();
+/** Looks up the IPv6 addresses in one pass so placeDetail() can answer straight away. */
+export async function warmPlaces(ips: string[]) {
+  const v6 = ips.map((x) => String(x).replace(/^::ffff:/, '')).filter((x) => x.includes(':') && !placeCache.has(x));
+  if (v6.length) await lookupV6(v6);
+}
 /** Country, plus state and city when the address is a normal IPv4 one (approximate; looked up on this server, nothing is sent anywhere). */
 export async function placeDetail(ip: string): Promise<string> {
   const clean = String(ip).replace(/^::ffff:/, '');
@@ -162,7 +168,9 @@ export async function placeDetail(ip: string): Promise<string> {
   const country = placeOf(clean);
   let out = country;
   try {
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(clean)) {
+    if (clean.includes(':')) {   // IPv6: city and state come from the table read by warmPlaces() before the list is built
+      const c = cachedV6(clean); if (c) out = [c, country].filter(Boolean).join(', ');
+    } else if (/^\d+\.\d+\.\d+\.\d+$/.test(clean)) {
       const r = await fastGeo.lookup(clean);
       if (r) out = [r.city, r.region, country || r.country].filter(Boolean).join(', ');
     }
