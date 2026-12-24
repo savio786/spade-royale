@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { exportAll, listRecords } from './storage';
 import { setWalletOn, topBalances, walletOn } from './wallet';
 import type { Account } from './accounts';
-import { placeOf, allIps, sharedIpGroups, ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
+import { placeDetail, allIps, sharedIpGroups, ban, dismissReport, isBanned, isMuted, listBans, listMuted, listReports, mute, unban, unmute } from './moderation';
 import { removePlayer } from './leaderboard';
 import { analyticsReport } from './analytics';
 import { giftCoins, MAX_GIFT } from './referrals';
@@ -99,11 +99,12 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
   if (p === '/api/admin/review') return json(res, 200, reviewReport(accounts));
   if (p === '/api/admin/allips') {   // owner-only: each player's recent addresses
     const byId = new Map(accounts.map((a) => [a.id, a]));
-    return json(res, 200, { rows: allIps().slice(0, 300).map((r) => ({ id: r.id, name: byId.get(r.id)?.name ?? '(deleted)', banned: isBanned(r.id), ips: r.list.slice(0, 5).map((x) => ({ ...x, place: placeOf(x.ip) })) })) });
+    const rows = await Promise.all(allIps().slice(0, 300).map(async (r) => ({ id: r.id, name: byId.get(r.id)?.name ?? '(deleted)', banned: isBanned(r.id), ips: await Promise.all(r.list.slice(0, 5).map(async (x) => ({ ...x, place: await placeDetail(x.ip) }))) })));
+    return json(res, 200, { rows });
   }
   if (p === '/api/admin/ips') {   // accounts that connect from the same internet address (a household is normal; this only lists, it never acts)
     const byId = new Map(accounts.map((a) => [a.id, a]));
-    const groups = sharedIpGroups().slice(0, 100).map((g) => ({ ip: g.ip, place: placeOf(g.ip), accounts: g.accounts.map((x) => ({ id: x.id, name: byId.get(x.id)?.name ?? '(deleted)', last: x.at, banned: isBanned(x.id), muted: isMuted(x.id) })) }));
+    const groups = await Promise.all(sharedIpGroups().slice(0, 100).map(async (g) => ({ ip: g.ip, place: await placeDetail(g.ip), accounts: g.accounts.map((x) => ({ id: x.id, name: byId.get(x.id)?.name ?? '(deleted)', last: x.at, banned: isBanned(x.id), muted: isMuted(x.id) })) })));
     return json(res, 200, { rows: groups });
   }
   if (p === '/api/admin/announce' && req.method === 'GET') return json(res, 200, { recipients: (await recipients(accounts)).length, mailReady: mailConfigured(), status: mailStatus });

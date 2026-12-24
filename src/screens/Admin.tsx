@@ -338,7 +338,7 @@ export function AdminPage() {
             </>)}
 
             {tab === 'addrs' && (<>
-              <p>The internet address (IP) each player connected from and the country it belongs to (approximate: phone networks and VPNs can show a different country), newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
+              <p>The internet address (IP) each player connected from and the place it belongs to: city, state and country when known (approximate: it shows where the internet provider is, and phone networks and VPNs can show a different place), newest players first, kept for the last 30 days. For your eyes only: please do not share this list. It is here to help you spot the same person on several accounts or a suspended person coming back.</p>
               {addrs.length === 0 && <p style={{ opacity: .7 }}>No addresses recorded yet.</p>}
               <div style={{ overflowX: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 15 }}>
                 <tbody>{addrs.map((r) => (

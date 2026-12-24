@@ -1,6 +1,7 @@
 // Suspended accounts and player reports (kept in the same storage as the leaderboard).
 import { loadJSON, saveJSON } from './storage';
 import geoip from 'geoip-country';
+import fastGeo from 'fast-geoip';
 
 export interface Ban { name: string; reason: string; at: number; email?: string }
 export interface Report { n: number; at: number; byId: string; byName: string; targetId: string; targetName: string; reason: string; note: string }
@@ -150,6 +151,25 @@ export function noteIp(id: string, ip: string) {
 /** The country an address belongs to (approximate, looked up on this server; nothing is sent anywhere). */
 export function placeOf(ip: string): string {
   try { const r = geoip.lookup(String(ip).replace(/^::ffff:/, '')); return r?.name || r?.country || ''; } catch { return ''; }
+}
+
+const placeCache = new Map<string, string>();
+/** Country, plus state and city when the address is a normal IPv4 one (approximate; looked up on this server, nothing is sent anywhere). */
+export async function placeDetail(ip: string): Promise<string> {
+  const clean = String(ip).replace(/^::ffff:/, '');
+  const hit = placeCache.get(clean); if (hit !== undefined) return hit;
+  if (/^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(clean)) return '';   // private / local addresses have no place
+  const country = placeOf(clean);
+  let out = country;
+  try {
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(clean)) {
+      const r = await fastGeo.lookup(clean);
+      if (r) out = [r.city, r.region, country || r.country].filter(Boolean).join(', ');
+    }
+  } catch { /* keep the country */ }
+  if (placeCache.size > 5000) placeCache.clear();
+  placeCache.set(clean, out);
+  return out;
 }
 
 /** Every account's recent addresses (owner-only view), newest player first. */
