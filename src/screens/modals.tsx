@@ -926,7 +926,7 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
           {CH_BETS.map((b) => <button key={b} className={bet === b ? 'on' : ''} aria-pressed={bet === b} onClick={() => { sfx.click(); setBet(b); }}>{f(b)}</button>)}
         </div>
         <div className="challenge-terms">
-          <div className="win"><small>WIN</small><b>+{f(bet * 3)}</b><span>You are paid {f(bet * 4)} (4×)</span></div>
+          <div className="win"><small>WIN</small><b>{f(bet * 4)}</b><span>You are paid 4× your entry ({f(bet * 3)} of it is profit)</span></div>
           <div className="lose"><small>LOSE</small><b>−{f(bet * 2)}</b><span>Your entry and the same again (2×)</span></div>
         </div>
         <p className="note">Leaving a game after it starts counts as a loss. You need {f(bet * 2)} coins to enter. {info ? `${info.left} of ${info.max} tries left today.` : ''}</p>
