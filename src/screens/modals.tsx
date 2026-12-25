@@ -19,6 +19,7 @@ import { sfx, vibrate } from '../lib/sound';
 import { track } from '../lib/track';
 import { toast } from '../lib/toast';
 import { net, NetStatus } from '../lib/net';
+import type { TableSummary } from '../../shared/protocol';
 import { changeName, checkName, deleteMyAccount } from '../lib/guest';
 import { social, useSocial } from '../lib/social';
 import { inviteLink, inviteText, loadReferral, useReferral, useReferralFailed } from '../lib/referral';
@@ -911,6 +912,13 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
     net.send({ t: 'challengeInfo' });
     return off;
   }, []);
+  const [live, setLive] = useState<TableSummary[]>([]);
+  useEffect(() => {
+    const off = net.on((m) => { if (m.t === 'tables') setLive(m.tables.filter((t) => t.settings.challenge)); });
+    net.send({ t: 'list' });
+    const t = setInterval(() => net.send({ t: 'list' }), 4000);
+    return () => { off(); clearInterval(t); };
+  }, []);
   const online = status === 'online';
   const enough = p.coins >= bet * 2;
   const played = p.stats?.played ?? 0;
@@ -934,6 +942,19 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
         {young && info && <p className="note">Challenge Play opens after {info.minPlayed} games. You have played {played}.</p>}
         {!enough && !young && <p className="note">Not enough coins for this entry. Pick a smaller one.</p>}
         {none && <p className="note">You have used today's tries. They come back at midnight Eastern.</p>}
+        {live.length > 0 && (
+          <div className="challenge-live">
+            <b>LIVE CHALLENGE GAMES</b>
+            {live.map((t) => (
+              <div key={t.id} className="cl-row">
+                <span>{t.seats.filter((x) => x && !x.bot).map((x) => x!.name).join(' & ') || 'Players'} · {fmt(t.settings.bet)}</span>
+                {t.phase === 'waiting'
+                  ? <em>waiting for a partner</em>
+                  : <button onClick={() => { sfx.click(); onStart({ mode: t.settings.mode, bet: t.settings.bet, minPoints: t.settings.minPoints, maxPoints: t.settings.maxPoints, via: 'watch', tableId: t.id }); }}>👁 WATCH</button>}
+              </div>
+            ))}
+          </div>
+        )}
         <Pill color="red" className="wide-btn" disabled={!ok} onClick={() => onStart({ mode: 'partners', bet, minPoints: -100, maxPoints: 100, via: 'challenge' })}>START CHALLENGE</Pill>
       </div>
     </Modal>

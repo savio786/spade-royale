@@ -2639,3 +2639,10 @@ body.calm .challenge-chip { animation: none; }
   .challenge-chip b { font-size: 12px; padding: 2px 7px; }
   .challenge-chip span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+.lt-challenge { background: linear-gradient(180deg, #ffd96a, #e39a10); color: #3a2300; }
+.lt.lt-ch { box-shadow: 0 0 22px rgba(255, 120, 60, .75); border-radius: 18px; }
+.challenge-live { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid #ffb13b; background: rgba(122, 29, 29, .35); text-align: left; }
+.challenge-live > b { color: #ffd36b; font-size: 12px; letter-spacing: .06em; }
+.cl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.cl-row em { opacity: .8; font-size: 12px; }
+.cl-row button { padding: 5px 12px; border-radius: 999px; border: 2px solid #ffd36b; background: #7a1d1d; color: #ffd36b; font-weight: 700; cursor: pointer; }

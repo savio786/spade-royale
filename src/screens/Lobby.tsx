@@ -43,6 +43,13 @@ const SLIDES = [
 
 export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: StartRequest) => void; onOnlineLobby: () => void; installPrompt: null | (() => void) }) {
   const p = useProfile();
+  const [chLive, setChLive] = useState(0);
+  useEffect(() => {
+    const off = net.on((m) => { if (m.t === 'tables') setChLive(m.tables.filter((t) => t.settings.challenge && t.phase !== 'waiting').length); });
+    net.send({ t: 'list' });
+    const t = setInterval(() => net.send({ t: 'list' }), 6000);
+    return () => { off(); clearInterval(t); };
+  }, []);
   const soc = useSocial();
   const [modal, setModal] = useState<ModalKey>(null);
   const [slide, setSlide] = useState(0);
@@ -94,7 +101,7 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
       {menuChat.banner}
       {menuChat.panel}
 
-      <button className="challenge-chip" onClick={() => { sfx.click(); setModal('challenge'); }}><b>CHALLENGE PLAY</b><span>Toughest bots · Win 4× · Lose 2×</span></button>
+      <button className="challenge-chip" onClick={() => { sfx.click(); setModal('challenge'); }}><b>CHALLENGE PLAY</b><span>{chLive > 0 ? `● ${chLive} live now · tap to watch · Win 4×` : 'Toughest bots · Win 4× · Lose 2×'}</span></button>
       <main className="lobby-main">
         <div className="lobby-left">
           <button className="promo" onClick={() => { sfx.click(); setModal(s.k); }}>

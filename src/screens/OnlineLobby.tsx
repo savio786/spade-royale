@@ -74,7 +74,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
 
   const tables = useMemo(() => (live ?? [])
     .filter((t) => t.settings.mode === mode && (minF === null || t.settings.minPoints === minF) && (maxF === null || t.settings.maxPoints === maxF))
-    .sort((a, b) => Number(b.phase === 'waiting') - Number(a.phase === 'waiting') || a.settings.bet - b.settings.bet), [live, mode, minF, maxF]);
+    .sort((a, b) => Number(!!b.settings.challenge) - Number(!!a.settings.challenge) || Number(b.phase === 'waiting') - Number(a.phase === 'waiting') || a.settings.bet - b.settings.bet), [live, mode, minF, maxF]);
 
   const cycle = (arr: number[], v: number | null, dir: 1 | -1) => {
     const opts = [null, ...arr];
@@ -89,7 +89,7 @@ export function OnlineLobby({ onBack, onStart }: { onBack: () => void; onStart: 
 
   const join = (t: TableSummary) => {
     if (t.phase !== 'waiting' || joinSeat(t) < 0) return;
-    if (p.coins < t.settings.bet) { store.open({ tab: 'coins', need: t.settings.bet }); return; }
+    if (p.coins < t.settings.bet * (t.settings.challenge ? 2 : 1)) { store.open({ tab: 'coins', need: t.settings.bet }); return; }
     sfx.click();
     const s = t.settings;
     onStart({ mode: s.mode, bet: s.bet, minPoints: s.minPoints, maxPoints: s.maxPoints, via: 'table', tableId: t.id });
@@ -175,7 +175,8 @@ function LobbyTable({ t, poor, onJoin, onWatch }: { t: TableSummary; poor: boole
   const partners = t.settings.mode === 'partners';
   const humans = t.seats.filter((s) => s && !s.bot).length;
   return (
-    <div className={`lt ${poor ? 'poor' : ''} ${waiting ? '' : 'busy'}${hr ? ` hr hr-${hr}` : ''}`} style={themeVars(hr ? highRollerTheme(hr) : themeById(look.theme))}>
+    <div className={`lt ${poor ? 'poor' : ''} ${waiting ? '' : 'busy'}${t.settings.challenge ? ' lt-ch' : ''}${hr ? ` hr hr-${hr}` : ''}`} style={themeVars(hr ? highRollerTheme(hr) : themeById(look.theme))}>
+      {t.settings.challenge && <span className="lt-hr-badge lt-challenge">⚔ CHALLENGE · WIN 4×</span>}
       {hr > 0 && <span className="lt-hr-badge">{hr === 2 ? '◆ DIAMOND' : '♛ HIGH ROLLER'}</span>}
       <TableShape scale={0.62} emblem={false} />
       <div className="lt-felt">
