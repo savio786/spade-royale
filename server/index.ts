@@ -92,7 +92,7 @@ function walletLeave(r: Room, id: string) {
   const waiting = g.phase === 'waiting';
   void (async () => {
     if (waiting) { pushWallet(id, await refundEscrow(id)); if (g.settings.challenge) await challengeBump(id, -1); }   // the game never started: the try is given back
-    else { await settleEscrow(id); if (extra) pushWallet(id, await takeUpTo(id, extra)); }
+    else { await settleEscrow(id); if (extra) pushWallet(id, await takeUpTo(id, extra)); if (g.settings.challenge && seat >= 0) boardNote(id, (g.seats[seat]?.name ?? 'Player').slice(0, 24), false, g.settings.bet); }
   })().catch((e) => console.error('wallet leave', e));
 }
 /** The game is over: pay the winners (and 2nd place in solo, who gets the bet back) and close the held bets. */
@@ -106,6 +106,8 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
     if (g.settings.challenge) {
       // Challenge Play: a win pays 4x the bet; a loss costs one more bet on top of the held one (2x in all)
       const won = seat >= 0 && winnerSeats.has(seat);
+      boardNote(id, (g.seats[seat]?.name ?? 'Player').slice(0, 24), won, g.settings.bet);
+      for (const c of clients) if (c.player?.id === id) send(c, { t: 'challengeResult', won, bet: g.settings.bet, paid: g.settings.bet * CHALLENGE_WIN, lost: g.settings.bet * CHALLENGE_LOSS });
       const paid = won ? await addCoins(id, g.settings.bet * CHALLENGE_WIN) : await balanceOf(id);
       await settleEscrow(id);
       if (won) pushWallet(id, paid, `Challenge Play won! You were paid ${(g.settings.bet * CHALLENGE_WIN).toLocaleString('en-US')} coins.`);
@@ -423,6 +425,26 @@ const CHALLENGE_BETS = [50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000]
 const challengeKey = (id: string) => `challenge2-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
 async function challengeUsed(id: string) { return (await getRecord<{ n: number }>(challengeKey(id)).catch(() => null))?.n ?? 0; }
 async function challengeBump(id: string, d = 1) { await putRecord(challengeKey(id), { n: Math.max(0, (await challengeUsed(id)) + d) }); }
+// weekly Challenge board: net coins won this week (Monday to Sunday, Eastern). Names only.
+interface CBoard { rows: Record<string, { name: string; wins: number; played: number; net: number }> }
+const eastern = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+function boardWeek() { const d = eastern(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); d.setHours(0, 0, 0, 0); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function boardEndsAt() { const d = eastern(); const nowE = d.getTime(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7); d.setHours(0, 0, 0, 0); return Date.now() + (d.getTime() - nowE); }
+let boardChain: Promise<unknown> = Promise.resolve();
+function boardNote(id: string, name: string, won: boolean, bet: number) {
+  boardChain = boardChain.then(async () => {
+    const key = `challengeboard-${boardWeek()}`;
+    const b = (await getRecord<CBoard>(key).catch(() => null)) ?? { rows: {} };
+    const hid = createHash('sha256').update(id).digest('hex').slice(0, 16);
+    const r = b.rows[hid] ?? { name, wins: 0, played: 0, net: 0 };
+    r.name = name; r.played++; if (won) r.wins++; r.net += won ? bet * (CHALLENGE_WIN - 1) : -bet * CHALLENGE_LOSS;
+    b.rows[hid] = r; await putRecord(key, b);
+  }).catch((e) => console.error('challenge board', e));
+}
+async function boardRows() {
+  const b = await getRecord<CBoard>(`challengeboard-${boardWeek()}`).catch(() => null);
+  return Object.values(b?.rows ?? {}).filter((r) => r.net > 0).sort((a, b2) => b2.net - a.net).slice(0, 10);
+}
 function challengeInfoMsg(left: number): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: CHALLENGE.minPlayed }; }
 /** Everything a player must pass to sit at a Challenge Play table (to start one or to join one). Returns the reason in words, or null. */
 async function challengeGate(c: Client, p: PlayerHello, bet: number): Promise<string | null> {
@@ -610,6 +632,7 @@ function handle(c: Client, m: ClientMsg) {
         r.rt.g.settings.mode === s.mode && r.rt.g.settings.bet === s.bet && r.rt.g.settings.maxPoints === s.maxPoints && r.rt.g.settings.minPoints === s.minPoints);
       return seatClient(c, match ?? createRoom(s, c.player?.id ?? '', false));
     }
+    case 'challengeBoard': { void boardRows().then((rows) => send(c, { t: 'challengeBoard', rows, endsAt: boardEndsAt() })).catch(() => undefined); return; }
     case 'challengeInfo': {
       const p = c.player; if (!p) return;
       void challengeUsed(p.id).then((n) => send(c, challengeInfoMsg(Math.max(0, CHALLENGE.perDay - n)))).catch(() => undefined);

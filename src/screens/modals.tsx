@@ -912,12 +912,15 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
     net.send({ t: 'challengeInfo' });
     return off;
   }, []);
+  const [board, setBoard] = useState<{ name: string; wins: number; played: number; net: number }[]>([]);
   const [live, setLive] = useState<TableSummary[]>([]);
   useEffect(() => {
     const off = net.on((m) => { if (m.t === 'tables') setLive(m.tables.filter((t) => t.settings.challenge)); });
+    const offB = net.on((m) => { if (m.t === 'challengeBoard') setBoard(m.rows.slice(0, 5)); });
+    net.send({ t: 'challengeBoard' });
     net.send({ t: 'list' });
     const t = setInterval(() => net.send({ t: 'list' }), 4000);
-    return () => { off(); clearInterval(t); };
+    return () => { off(); offB(); clearInterval(t); };
   }, []);
   const online = status === 'online';
   const enough = p.coins >= bet * 2;
@@ -942,6 +945,12 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
         {young && info && <p className="note">Challenge Play opens after {info.minPlayed} games. You have played {played}.</p>}
         {!enough && !young && <p className="note">Not enough coins for this entry. Pick a smaller one.</p>}
         {none && <p className="note">You have used today's tries. They come back at midnight Eastern.</p>}
+        <div className="challenge-live challenge-board">
+          <b>TOP CHALLENGERS THIS WEEK</b>
+          {board.length === 0 ? <em>Nobody has won coins yet this week. Be the first.</em> : board.map((r, i) => (
+            <div key={r.name + i} className="cl-row"><span>{i + 1}. {r.name} · {r.wins} win{r.wins === 1 ? '' : 's'}</span><span className="cb-net">+{fmt(r.net)}</span></div>
+          ))}
+        </div>
         {live.length > 0 && (
           <div className="challenge-live">
             <b>LIVE CHALLENGE GAMES</b>

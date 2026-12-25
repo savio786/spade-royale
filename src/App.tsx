@@ -92,6 +92,8 @@ export default function App() {
   }, []);
   useEffect(() => { if (inApp && p.provider) net.connect(); }, [inApp, p.provider]);
   const [banned, setBanned] = useState<string | null>(null);
+  const [chResult, setChResult] = useState<null | { won: boolean; bet: number; paid: number; lost: number }>(null);
+  useEffect(() => net.on((m) => { if (m.t === 'challengeResult') setChResult({ won: m.won, bet: m.bet, paid: m.paid, lost: m.lost }); }), []);
   useEffect(() => net.on((m) => { if (m.t === 'notice') toast(m.message); else if (m.t === 'banned') setBanned(m.message); }), []);
   useEffect(() => { if (inApp) void pullGuestProgress(); }, [inApp]);
   useEffect(() => { if (p.provider && net.status === 'online') net.hello(); }, [p.name, p.avatar, p.provider, p.chatUntil, p.vip, p.founder]);
@@ -164,6 +166,22 @@ export default function App() {
   return (
     <Fragment key={lang}>
       {inApp ? <Stage>{body}{p.provider && screen === 'lobby' && !ctl && <AddToHome installPrompt={installPrompt} />}<HelpBot variant="stage" />{storeReq && <StoreModal key={storeReq.tab + (storeReq.need ?? '')} tab={storeReq.tab} need={storeReq.need} onClose={() => store.close()} />}</Stage> : <>{body}<AddToHome landing installPrompt={installPrompt} /><HelpBot variant="page" /></>}
+      {chResult && (
+        <div className="ch-result" role="dialog" aria-label="Challenge Play result" onClick={() => setChResult(null)}>
+          <div className={`ch-result-card ${chResult.won ? 'won' : 'lost'}`} onClick={(e) => e.stopPropagation()}>
+            {chResult.won ? (<>
+              <div className="ch-r-title">CHALLENGE WON</div>
+              <div className="ch-r-big">+{chResult.paid.toLocaleString('en-US')}</div>
+              <div className="ch-r-sub">paid to you ({(chResult.paid - chResult.bet).toLocaleString('en-US')} of it is profit)</div>
+            </>) : (<>
+              <div className="ch-r-title">Better luck next time</div>
+              <div className="ch-r-big">−{chResult.lost.toLocaleString('en-US')}</div>
+              <div className="ch-r-sub">Your entry and the same again</div>
+            </>)}
+            <button onClick={() => setChResult(null)}>CONTINUE</button>
+          </div>
+        </div>
+      )}
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.kind === 'coins' && <Coin size={18} />} {t.text}</div>)}
       </div>

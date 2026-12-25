@@ -2646,3 +2646,15 @@ body.calm .challenge-chip { animation: none; }
 .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .cl-row em { opacity: .8; font-size: 12px; }
 .cl-row button { padding: 5px 12px; border-radius: 999px; border: 2px solid #ffd36b; background: #7a1d1d; color: #ffd36b; font-weight: 700; cursor: pointer; }
+.challenge-board em { opacity: .8; font-size: 12px; }
+.cb-net { color: #3ddc84; font-weight: 700; }
+.ch-result { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
+.ch-result-card { min-width: 260px; max-width: 86vw; padding: 22px 28px; border-radius: 20px; text-align: center; color: #fff; border: 3px solid; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.ch-result-card.won { border-color: #ffd36b; background: radial-gradient(circle at 50% 0, #8a5a00, #3b2600); box-shadow: 0 0 40px rgba(255, 200, 80, .7); }
+.ch-result-card.lost { border-color: rgba(255, 255, 255, .3); background: linear-gradient(180deg, #2a2f4a, #15182a); }
+.ch-r-title { font: 400 28px/1.1 var(--display); letter-spacing: 2px; color: #ffd36b; }
+.ch-result-card.lost .ch-r-title { color: #fff; font-size: 22px; }
+.ch-r-big { font: 400 44px/1.1 var(--display); }
+.ch-result-card.won .ch-r-big { color: #ffe9a3; }
+.ch-r-sub { font-size: 13px; opacity: .85; }
+.ch-result-card button { margin-top: 10px; padding: 8px 26px; border-radius: 999px; border: 2px solid #ffd36b; background: #7a1d1d; color: #ffd36b; font-weight: 800; cursor: pointer; }

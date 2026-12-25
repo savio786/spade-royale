@@ -176,7 +176,7 @@ function LobbyTable({ t, poor, onJoin, onWatch }: { t: TableSummary; poor: boole
   const humans = t.seats.filter((s) => s && !s.bot).length;
   return (
     <div className={`lt ${poor ? 'poor' : ''} ${waiting ? '' : 'busy'}${t.settings.challenge ? ' lt-ch' : ''}${hr ? ` hr hr-${hr}` : ''}`} style={themeVars(hr ? highRollerTheme(hr) : themeById(look.theme))}>
-      {t.settings.challenge && <span className="lt-hr-badge lt-challenge">⚔ CHALLENGE · WIN 4×</span>}
+      {t.settings.challenge && <span className="lt-hr-badge lt-challenge">⚔ CHALLENGE · WIN {fmt(t.settings.bet * 4)}</span>}
       {hr > 0 && <span className="lt-hr-badge">{hr === 2 ? '◆ DIAMOND' : '♛ HIGH ROLLER'}</span>}
       <TableShape scale={0.62} emblem={false} />
       <div className="lt-felt">
