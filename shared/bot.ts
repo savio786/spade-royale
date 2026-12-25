@@ -357,6 +357,7 @@ export const skillForBet = (bet: number): BotSkill => (bet >= EXPERT_SKILL_BET ?
  *  person the game). A computer player playing AGAINST a person plays one level down, at high: the full standard strategy without the expert card counting, so the games
  *  stay winnable and people stay at the table. (Expert beat the standard level 62% of partner games.) Computer-only tables play at the table's level. */
 export function botSkillAt(g: GameState, seat: number): BotSkill {
+  if (g.settings.challenge) return 'expert';   // Challenge Play: every computer player is at the top level
   const table = skillForBet(g.settings.bet);
   const partner = g.seats[(seat + 2) % 4];
   const humanPartner = g.settings.mode === 'partners' && !!partner && !partner.bot;
@@ -446,6 +447,7 @@ function dealRespectingVoids(g: GameState, deck: Card[], others: number[], sizes
  */
 /** Expert tuning (exported so a simulation can try other values). lateCards/lateSamples: with this many cards or fewer left in hand, guess the hidden cards lateSamples times instead of samples; samples: how many guesses of the hidden cards are played out per move; lowWhenLosing: when the side still needs tricks and the bot is last to play or cannot win the trick, use the plain rules' cheapest correct card instead of a guess (a guess could throw away a winner); voids: respect suits a player has shown they are out of when guessing; nilKeep: when my Nil partner is already safe in the trick and I am following a plain suit, play my lowest card of it even if a higher one would win, and keep my high cards to cover them later; nilDump: when my Nil partner is already beaten in the trick and I cannot win it either, play my cheapest card (not a high one); aceRisk: when my partner is winning with a card the last player will probably beat, take the trick with my ace (third hand high); aceFollow: when following suit with a plain-suit ace that wins the trick and the partner is not already winning, play it (giving the trick to the opponents is a basic mistake); leadAces: when leading with no Nil in play, lead a plain-suit ace the way every other level does (players expect it). */
 export const EXPERT_TUNE = { leadAces: true, samples: 28, lateCards: 7, lateSamples: 120, voids: true, lowWhenLosing: true, aceFollow: true, nilDump: true, aceRisk: true, nilKeep: true };
+export const CHALLENGE_SAMPLES = 100, CHALLENGE_LATE_SAMPLES = 260;
 export function expertPlay(g: GameState, seat: number): Card {
   const legal = legalCards(g, seat);
   if (legal.length === 1) return legal[0];
@@ -473,7 +475,9 @@ export function expertPlay(g: GameState, seat: number): Card {
   const others = [0, 1, 2, 3].filter((x) => x !== seat);
   const sizes = others.map((x) => g.hands[x].length);
   if (unseen.length !== sizes.reduce((a, b) => a + b, 0)) return botPlay(g, seat);
-  const SAMPLES = partners && g.hands[seat].length <= EXPERT_TUNE.lateCards ? EXPERT_TUNE.lateSamples : EXPERT_TUNE.samples;   // late in the round the hidden cards are few and the result rides on one card: guess more times
+  const late = g.hands[seat].length <= EXPERT_TUNE.lateCards;
+  // Challenge Play: guess the hidden cards many more times per move (still only from what the bot could know: its own hand and the cards played), so the toughest players play as well as this method can
+  const SAMPLES = g.settings.challenge ? (late ? CHALLENGE_LATE_SAMPLES : CHALLENGE_SAMPLES) : partners && late ? EXPERT_TUNE.lateSamples : EXPERT_TUNE.samples;   // late in the round the hidden cards are few and the result rides on one card: guess more times
   const score = new Map<string, number>(legal.map((c) => [c.s + c.r, 0]));
   for (let k = 0; k < SAMPLES; k++) {
     const deck = unseen.slice();

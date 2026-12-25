@@ -75,6 +75,7 @@ export class LocalController implements TableController {
 
 export type RemoteJoin =
   | { kind: 'quick'; settings: TableSettings }
+  | { kind: 'challenge'; settings: TableSettings }
   | { kind: 'table'; tableId: string; settings: TableSettings }
   | { kind: 'watch'; tableId: string; settings: TableSettings }
   | { kind: 'createPrivate'; settings: TableSettings }
@@ -112,6 +113,7 @@ export class RemoteController implements TableController {
     this.off = () => { offMsg(); offStatus(); };
     net.hello();
     if (join.kind === 'quick') net.send({ t: 'quick', settings: join.settings });
+    else if (join.kind === 'challenge') net.send({ t: 'challenge', bet: join.settings.bet });
     else if (join.kind === 'table') net.send({ t: 'join', tableId: join.tableId });
     else if (join.kind === 'watch') net.send({ t: 'watch', tableId: join.tableId });
     else if (join.kind === 'createPrivate') net.send({ t: 'createPrivate', settings: join.settings });

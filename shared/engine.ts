@@ -32,6 +32,8 @@ export interface TableSettings {
   maxPoints: number;   // e.g. 100  (win when at/above)
   city: string;
   isPrivate?: boolean;
+  /** Challenge Play: solo against three of the toughest computer players. A win pays 4x the bet; a loss costs the bet and one more (2x in all). Set only by the server. */
+  challenge?: boolean;
 }
 
 export interface RoundResult {
@@ -80,13 +82,16 @@ export const sideOf = (mode: Mode, seat: number) => (mode === 'partners' ? seat 
 export const seatsOfSide = (mode: Mode, side: number) => (mode === 'partners' ? [side, side + 2] : [side]);
 
 /** Prize paid to each winning seat. Partners: both winners get 1.8x bet. Solo: winner gets 3x bet. */
-export function prizeFor(settings: Pick<TableSettings, 'mode' | 'bet'>): number {
+export const CHALLENGE_WIN = 4;     // a Challenge Play win pays this many times the bet
+export const CHALLENGE_LOSS = 2;    // a Challenge Play loss costs this many times the bet in all (the bet is held at the start, the rest is taken at the end)
+export function prizeFor(settings: Pick<TableSettings, 'mode' | 'bet'> & { challenge?: boolean }): number {
+  if (settings.challenge) return settings.bet * CHALLENGE_WIN;
   return Math.round(settings.bet * (settings.mode === 'partners' ? 1.8 : 3.0));
 }
 
 /** Solo only: second place gets their bet back (a loss on their record, but no coins lost; third and fourth lose the bet). */
-export function secondPrizeFor(settings: Pick<TableSettings, 'mode' | 'bet'>): number {
-  return settings.mode === 'solo' ? settings.bet : 0;
+export function secondPrizeFor(settings: Pick<TableSettings, 'mode' | 'bet'> & { challenge?: boolean }): number {
+  return settings.mode === 'solo' && !settings.challenge ? settings.bet : 0;
 }
 
 export function newDeck(): Card[] {

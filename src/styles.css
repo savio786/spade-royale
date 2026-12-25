@@ -2617,3 +2617,25 @@ body.ios .fan .hcard { transition: translate .18s ease-out, rotate .18s ease-out
 .table-screen .avatar .kv-anim { display: none; }
 .table-screen .avatar .kv-still { display: block; }
 @media (prefers-reduced-motion: reduce) { .avatar .kv-anim { display: none; } .avatar .kv-still { display: block; } }
+
+/* ---- Challenge Play ---- */
+.challenge-chip { position: absolute; z-index: 5; left: 25vw; top: 19vh; width: min(520px, 38vw); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 14px; border: 2px solid #ffb13b; background: linear-gradient(180deg, #7a1d1d, #3b0d0d); color: #fff; cursor: pointer; text-align: left; box-shadow: 0 0 14px rgba(255, 90, 60, .45); animation: chGlow 2.4s ease-in-out infinite; }
+.challenge-chip b { flex: none; padding: 3px 10px; border-radius: 999px; background: linear-gradient(180deg, #ffd96a, #e39a10); color: #3a2300; font: 400 18px/1 var(--display); letter-spacing: 1px; }
+.challenge-chip span { font-weight: 700; font-size: 14px; line-height: 1.2; }
+@keyframes chGlow { 50% { box-shadow: 0 0 22px rgba(255, 140, 60, .8); } }
+body.calm .challenge-chip { animation: none; }
+.challenge-card { gap: 10px; text-align: center; }
+.challenge-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.challenge-pick button { padding: 8px 12px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .35); color: #fff; font-weight: 700; cursor: pointer; }
+.challenge-pick button.on { border-color: #ffd36b; background: #7a1d1d; color: #ffd36b; }
+.challenge-terms { display: flex; gap: 10px; width: 100%; }
+.challenge-terms > div { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; border: 2px solid; }
+.challenge-terms .win { border-color: #3ddc84; background: rgba(61, 220, 132, .12); }
+.challenge-terms .lose { border-color: #ff6b5e; background: rgba(255, 107, 94, .12); }
+.challenge-terms b { font-size: 20px; }
+.challenge-terms span { font-size: 11px; opacity: .85; }
+@media (max-height: 520px), (max-width: 520px) {
+  .challenge-chip { left: 29%; top: 21%; width: 36%; padding: 4px 8px; gap: 6px; border-radius: 10px; }
+  .challenge-chip b { font-size: 12px; padding: 2px 7px; }
+  .challenge-chip span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

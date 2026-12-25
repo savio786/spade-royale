@@ -10,7 +10,7 @@ import { isFreeChat } from '../shared/chat';
 import { guardTyped } from './chatguard';
 import { initChatLog, logChat } from './chatlog';
 import type { ClientMsg, GlobalChatLine, PlayerHello, WhoRow, ServerMsg, TableSummary } from '../shared/protocol';
-import { CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
+import { CHALLENGE_LOSS, CHALLENGE_WIN, CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
 import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
 import { initAudit, noteWin } from './audit';
 import { deleteRecord, getRecord, putRecord, storageKind } from './storage';
@@ -87,7 +87,8 @@ function walletLeave(r: Room, id: string) {
   const g = r.rt.g;
   if (g.phase === 'gameOver') return;
   const seat = g.seats.findIndex((x) => x && !x.bot && x.id === id);
-  const extra = g.phase !== 'waiting' && seat >= 0 && g.bids?.[seat] === 0 ? Math.round(g.settings.bet * 0.5) : 0;
+  // Challenge Play: walking out of a started game is a loss, which costs one more bet on top of the held one
+  const extra = g.settings.challenge ? (g.phase !== 'waiting' ? g.settings.bet : 0) : g.phase !== 'waiting' && seat >= 0 && g.bids?.[seat] === 0 ? Math.round(g.settings.bet * 0.5) : 0;
   const waiting = g.phase === 'waiting';
   void (async () => {
     if (waiting) pushWallet(id, await refundEscrow(id));
@@ -102,6 +103,15 @@ function walletPayout(r: Room, winnerSeats: Set<number>, second: number) {
   for (const id of ids) void (async () => {
     const seat = g.seats.findIndex((x) => x && !x.bot && x.id === id);
     const prize = seat >= 0 && winnerSeats.has(seat) ? Math.round(prizeFor(g.settings) * (isVip(id) ? 1.1 : 1)) : seat >= 0 && seat === second ? secondPrizeFor(g.settings) : 0;
+    if (g.settings.challenge) {
+      // Challenge Play: a win pays 4x the bet; a loss costs one more bet on top of the held one (2x in all)
+      const won = seat >= 0 && winnerSeats.has(seat);
+      const paid = won ? await addCoins(id, g.settings.bet * CHALLENGE_WIN) : await balanceOf(id);
+      await settleEscrow(id);
+      if (won) pushWallet(id, paid, `Challenge Play won! You were paid ${(g.settings.bet * CHALLENGE_WIN).toLocaleString('en-US')} coins.`);
+      else pushWallet(id, await takeUpTo(id, g.settings.bet * (CHALLENGE_LOSS - 1)), `Challenge Play lost: ${(g.settings.bet * CHALLENGE_LOSS).toLocaleString('en-US')} coins in all.`);
+      return;
+    }
     const coins = prize > 0 ? await addCoins(id, prize) : await balanceOf(id);
     await settleEscrow(id);
     pushWallet(id, coins);
@@ -228,13 +238,13 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean,
     for (const side of g.winners) for (const seat of seatsOfSide(g.settings.mode, side)) {
       winnerSeats.add(seat);
       const s = g.seats[seat];
-      if (s && !s.bot) { credit(s, boardWin); noteWin(s.id, 'online', prize); }
+      if (s && !s.bot && !g.settings.challenge) { credit(s, boardWin); noteWin(s.id, 'online', prize); }
     }
     // solo: 2nd place gets their bet back in coins (their client refunds it) and the stake on the board; third and fourth lose the stake from the board
-    const second = solo && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
+    const second = !g.settings.challenge && solo && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
     const sec = second >= 0 ? g.seats[second] : null;
     if (sec && !sec.bot) credit(sec, g.settings.bet);
-    if (winnerSeats.size) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.bet); });
+    if (winnerSeats.size && !g.settings.challenge) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.bet); });
     walletPayout(room, winnerSeats, second);
     setTimeout(() => { if (room.clients.size === 0) closeRoom(room); }, 60_000);
   };
@@ -405,6 +415,36 @@ function seatNow(c: Client, room: Room, paid: boolean): number {
 /** Is another account from the same browser already sitting at this table? One person must not play against their own accounts. */
 const browserConflict = (room: Room, id: string) => room.rt.g.seats.some((s) => !!s && !s.bot && sameDevice(s.id, id));
 
+// ---------------- Challenge Play ----------------
+const CHALLENGE = { perDay: 3, minBet: 1_000, maxBet: 50_000, minPlayed: Number(process.env.CHALLENGE_MIN_PLAYED ?? 20) };
+/** The day for the daily limit: it starts again at midnight Eastern. */
+const challengeDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const challengeKey = (id: string) => `challenge-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
+async function challengeUsed(id: string) { return (await getRecord<{ n: number }>(challengeKey(id)).catch(() => null))?.n ?? 0; }
+async function challengeBump(id: string) { await putRecord(challengeKey(id), { n: (await challengeUsed(id)) + 1 }); }
+function challengeInfoMsg(left: number): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: CHALLENGE.minPlayed }; }
+function startChallenge(c: Client, betIn: number) {
+  const p = c.player;
+  if (!p) return send(c, { t: 'error', message: 'Say hello first' });
+  if (!walletOn()) return send(c, { t: 'error', message: 'Challenge Play is not available right now.' });
+  const bet = Math.round(Number(betIn));
+  if (!(bet >= CHALLENGE.minBet && bet <= CHALLENGE.maxBet)) return send(c, { t: 'error', message: `Choose an entry between ${CHALLENGE.minBet.toLocaleString('en-US')} and ${CHALLENGE.maxBet.toLocaleString('en-US')} coins.` });
+  if ((p.stats?.played ?? 0) < CHALLENGE.minPlayed) return send(c, { t: 'error', message: `Challenge Play opens after you have played ${CHALLENGE.minPlayed} games.` });
+  if (c.room) return send(c, { t: 'error', message: 'You are already sitting at a table' });
+  if (c.seating) return;
+  void (async () => {
+    await c.auth;
+    if (c.player !== p || !c.verified) return send(c, { t: 'error', message: 'Your account could not be verified. Close and reopen the game, then try again.' });
+    const used = await challengeUsed(p.id);
+    if (used >= CHALLENGE.perDay) return send(c, { t: 'error', message: `You have used your ${CHALLENGE.perDay} Challenge Plays for today. They come back at midnight Eastern.` });
+    await ensureWallet(p.id, await savedCoins(p.id).catch(() => null), p.stats?.coins ?? null);
+    const have = (await balanceOf(p.id)) ?? 0;
+    if (have < bet * CHALLENGE_LOSS) return send(c, { t: 'error', message: `You need at least ${(bet * CHALLENGE_LOSS).toLocaleString('en-US')} coins to enter, because a loss costs ${CHALLENGE_LOSS}x the entry.` });
+    if (c.player !== p || c.room) return;
+    seatClient(c, createRoom({ mode: 'solo', bet, minPoints: -100, maxPoints: 100, city: 'Chicago', isPrivate: true, challenge: true }, p.id, true));
+  })().catch((e) => { console.error('challenge', e); send(c, { t: 'error', message: 'Could not start Challenge Play. Try again.' }); });
+}
+
 function seatClient(c: Client, room: Room) {
   if (!c.player) return send(c, { t: 'error', message: 'Say hello first' });
   if (room.removed?.has(c.player.id)) return send(c, { t: 'error', message: 'The owner of that table removed you, so you cannot join it again.' });
@@ -439,6 +479,7 @@ function seatClient(c: Client, room: Room) {
     const seat = ok ? seatNow(c, room, true) : -1;
     if (seat < 0) { pushWallet(p.id, await refundEscrow(p.id)); if (!ok) send(c, { t: 'error', message: 'That table is no longer available' }); return; }
     pushWallet(p.id, left);
+    if (room.rt.g.settings.challenge) { void challengeBump(p.id).catch(() => undefined); room.rt.fillWithBots(400); }   // Challenge Play: the three computer players sit down at once
     console.log(`seat timing: auth ${tAuth}ms, bet ${tBet}ms, total ${Date.now() - t0}ms`);   // timing only: no names or ids
   })().catch((e) => { console.error('seat', e); send(c, { t: 'error', message: 'Could not join the table. Try again.' }); }).finally(() => { c.seating = false; });
 }
@@ -563,6 +604,12 @@ function handle(c: Client, m: ClientMsg) {
         r.rt.g.settings.mode === s.mode && r.rt.g.settings.bet === s.bet && r.rt.g.settings.maxPoints === s.maxPoints && r.rt.g.settings.minPoints === s.minPoints);
       return seatClient(c, match ?? createRoom(s, c.player?.id ?? '', false));
     }
+    case 'challengeInfo': {
+      const p = c.player; if (!p) return;
+      void challengeUsed(p.id).then((n) => send(c, challengeInfoMsg(Math.max(0, CHALLENGE.perDay - n)))).catch(() => undefined);
+      return;
+    }
+    case 'challenge': return startChallenge(c, m.bet);
     case 'join': {
       const r = rooms.get(m.tableId);
       if (!r || r.code) return send(c, { t: 'error', message: 'Table not found' });

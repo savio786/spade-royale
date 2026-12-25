@@ -37,6 +37,8 @@ export type ClientMsg =
   | { t: 'watch'; tableId: string }          // look at a public game in progress (no seat, no cards)
   | { t: 'unwatch' }
   | { t: 'quick'; settings: TableSettings }
+  | { t: 'challengeInfo' }                  // Challenge Play: how many tries do I have left today?
+  | { t: 'challenge'; bet: number }          // Challenge Play: sit me at a solo table against the toughest computer players
   | { t: 'join'; tableId: string }
   | { t: 'createPrivate'; settings: TableSettings }
   | { t: 'joinPrivate'; code: string }
@@ -69,6 +71,7 @@ export type ServerMsg =
   | { t: 'rematch'; votes: number[]; humans: number[]; deadline: number; cancelled?: boolean }   // who has said yes (seats), who is asked (seats), when the offer ends
   | { t: 'rematchTo'; code: string }          // everyone said yes: sit down at this new private table (your old seat is held for you)
   | { t: 'welcome'; online: OnlineCounts; wallet?: boolean; typing?: { from: number; until: number } | null; chatUntil?: number }   // wallet: the server keeps the coin balance
+  | { t: 'challengeInfo'; left: number; max: number; minBet: number; maxBet: number; minPlayed: number }
   | { t: 'wallet'; coins: number; note?: string }            // your coin balance on the server
   | { t: 'tables'; tables: TableSummary[]; online: OnlineCounts }
   | { t: 'joined'; tableId: string; seat: number; code: string | null; host: boolean; settings: TableSettings; wallet?: boolean }   // wallet: the server holds your bet for this table and pays the prize

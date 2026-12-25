@@ -30,7 +30,7 @@ import { clickMark } from '../lib/controller';
 
 export interface StartRequest {
   mode: Mode; bet: number; minPoints: number; maxPoints: number;
-  via: 'quick' | 'table' | 'watch' | 'createPrivate' | 'joinPrivate' | 'local';
+  via: 'quick' | 'challenge' | 'table' | 'watch' | 'createPrivate' | 'joinPrivate' | 'local';
   tableId?: string; code?: string;
 }
 
@@ -895,6 +895,47 @@ export function PrivateGameModal({ onClose, onStart, status }: { onClose: () => 
           <Pill type="submit" color="green" className="wide-btn" disabled={!online || code.trim().length < 4}>{tr("Join table")}</Pill>
         </form>
       )}
+    </Modal>
+  );
+}
+
+
+// ---------------- Challenge Play ----------------
+const CH_BETS = [1000, 5000, 10000, 25000, 50000];
+export function ChallengeModal({ onClose, onStart, status }: { onClose: () => void; onStart: (r: StartRequest) => void; status: NetStatus }) {
+  const p = useProfile();
+  const [info, setInfo] = useState<null | { left: number; max: number; minPlayed: number }>(null);
+  const [bet, setBet] = useState(1000);
+  useEffect(() => {
+    const off = net.on((m) => { if (m.t === 'challengeInfo') setInfo({ left: m.left, max: m.max, minPlayed: m.minPlayed }); });
+    net.send({ t: 'challengeInfo' });
+    return off;
+  }, []);
+  const online = status === 'online';
+  const enough = p.coins >= bet * 2;
+  const played = p.stats?.played ?? 0;
+  const young = info ? played < info.minPlayed : false;
+  const none = info ? info.left <= 0 : false;
+  const ok = online && !!info && enough && !young && !none;
+  const f = (n: number) => n.toLocaleString('en-US');
+  return (
+    <Modal title="Challenge Play" onClose={onClose}>
+      <div className="center-col challenge-card">
+        <p><b>You against the three toughest computer players.</b> They play at the top level.</p>
+        <div className="challenge-pick" role="group" aria-label="Your entry">
+          {CH_BETS.map((b) => <button key={b} className={bet === b ? 'on' : ''} aria-pressed={bet === b} onClick={() => { sfx.click(); setBet(b); }}>{f(b)}</button>)}
+        </div>
+        <div className="challenge-terms">
+          <div className="win"><small>WIN</small><b>+{f(bet * 3)}</b><span>You are paid {f(bet * 4)} (4×)</span></div>
+          <div className="lose"><small>LOSE</small><b>−{f(bet * 2)}</b><span>Your entry and the same again (2×)</span></div>
+        </div>
+        <p className="note">Leaving a game after it starts counts as a loss. You need {f(bet * 2)} coins to enter. {info ? `${info.left} of ${info.max} tries left today.` : ''}</p>
+        {!online && <p className="note">Challenge Play needs a connection to the server.</p>}
+        {young && info && <p className="note">Challenge Play opens after {info.minPlayed} games. You have played {played}.</p>}
+        {!enough && !young && <p className="note">Not enough coins for this entry. Pick a smaller one.</p>}
+        {none && <p className="note">You have used today's tries. They come back at midnight Eastern.</p>}
+        <Pill color="red" className="wide-btn" disabled={!ok} onClick={() => onStart({ mode: 'solo', bet, minPoints: -100, maxPoints: 100, via: 'challenge' })}>START CHALLENGE</Pill>
+      </div>
     </Modal>
   );
 }

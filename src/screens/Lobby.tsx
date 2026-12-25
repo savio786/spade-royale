@@ -30,10 +30,10 @@ import { store } from '../lib/payments';
 import { syncReferral } from '../lib/referral';
 import { helpBot } from '../lib/helpbot';
 import {
-  AdModal, bonusLeftMs, FriendsModal, GiftsModal, ProfileEditModal, LeaderboardModal, PrivateGameModal, RoomTypeModal, SettingsModal, SpinModal, StartRequest, TrophyModal, VipModal, InviteModal,
+  AdModal, bonusLeftMs, FriendsModal, GiftsModal, ProfileEditModal, LeaderboardModal, PrivateGameModal, ChallengeModal, RoomTypeModal, SettingsModal, SpinModal, StartRequest, TrophyModal, VipModal, InviteModal,
 } from './modals';
 
-type ModalKey = null | 'card' | 'store' | 'vip' | 'ad' | 'spin' | 'leaders' | 'trophy' | 'gifts' | 'friends' | 'settings' | 'invite' | 'roomtype' | 'private' | 'profile';
+type ModalKey = null | 'card' | 'store' | 'vip' | 'ad' | 'spin' | 'leaders' | 'trophy' | 'gifts' | 'friends' | 'settings' | 'invite' | 'roomtype' | 'private' | 'challenge' | 'profile';
 
 const SLIDES = [
   { k: 'vip', title: 'VIP', sub: 'Get special privileges!' },
@@ -94,6 +94,7 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
       {menuChat.banner}
       {menuChat.panel}
 
+      <button className="challenge-chip" onClick={() => { sfx.click(); setModal('challenge'); }}><b>CHALLENGE PLAY</b><span>Toughest bots · Win 4× · Lose 2×</span></button>
       <main className="lobby-main">
         <div className="lobby-left">
           <button className="promo" onClick={() => { sfx.click(); setModal(s.k); }}>
@@ -161,6 +162,7 @@ export function Lobby({ onStart, onOnlineLobby, installPrompt }: { onStart: (r: 
       {modal === 'profile' && <ProfileEditModal onClose={close} />}
       {modal === 'friends' && <FriendsModal onClose={close} onInvite={() => setModal('private')} />}
       {modal === 'settings' && <SettingsModal onClose={close} installPrompt={installPrompt} />}
+      {modal === 'challenge' && <ChallengeModal status={status} onClose={close} onStart={(r) => { close(); onStart(r); }} />}
       {modal === 'private' && <PrivateGameModal status={status} onClose={close} onStart={(r) => { close(); onStart(r); }} />}
       {modal === 'roomtype' && (
         <RoomTypeModal online={status === 'online' ? online : null} onClose={close} onPick={(mode) => {
