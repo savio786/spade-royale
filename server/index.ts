@@ -460,7 +460,7 @@ function handle(c: Client, m: ClientMsg) {
   switch (m.t) {
     case 'hello': {
       const prevId = c.player?.id;
-      const p: PlayerHello = { id: String(m.player.id).slice(0, 64), name: String(m.player.name || 'Player').slice(0, 20), avatar: cleanAvatar(m.player.avatar), level: Number(m.player.level) || 1, chat: !!m.player.chat, stats: cleanStats(m.player.stats), founder: isFounder(String(m.player.id).slice(0, 64)) || undefined };
+      const p: PlayerHello = { id: String(m.player.id).slice(0, 64), name: String(m.player.name || 'Player').slice(0, 20), avatar: kingFor(m.player.name) ?? cleanAvatar(m.player.avatar), level: Number(m.player.level) || 1, chat: !!m.player.chat, stats: cleanStats(m.player.stats), founder: isFounder(String(m.player.id).slice(0, 64)) || undefined };
       if (isBanned(p.id)) { c.player = null; send(c, { t: 'banned', message: SUSPENDED_MESSAGE }); setTimeout(() => { try { c.ws.close(); } catch { /* already closed */ } }, 300); return; }
       c.player = p;
       c.verified = false;
@@ -720,6 +720,8 @@ function cleanStats(v: unknown): PublicStats | undefined {
     nil: n(o.nil, 1e7), nilMade: n(o.nilMade, 1e7), blind: n(o.blind, 1e7), blindMade: n(o.blindMade, 1e7), rings };
 }
 
+/** One private moving avatar, only for the owner's own account name (nobody else can send this key: cleanAvatar turns it into the default). */
+function kingFor(name: unknown) { return /^thegreatestspader$/i.test(String(name ?? '').trim()) ? 'k:king' : null; }
 /** Only built-in avatar keys or uploaded photo ids are passed on to other players. */
 function cleanAvatar(v: unknown) { const s = String(v ?? ''); return /^(a\d{1,2}|p\d{1,2}|u:[a-f0-9]{24}|c:[0-9a-z]{8})$/.test(s) ? s : 'a1'; }
 

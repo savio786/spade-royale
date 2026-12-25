@@ -148,6 +148,7 @@ function load(): Profile {
       const p = { ...fresh(), ...JSON.parse(raw) } as Profile;
       // VIP is a paid membership with an end date
       p.vip = p.vipUntil === -1 || p.vipUntil > Date.now();
+      if (/^thegreatestspader$/i.test(p.name)) p.avatar = 'k:king';
       // weekly rollover
       if (p.weekKey !== weekKey()) {
         p.weekEarnings = 0;
@@ -162,7 +163,7 @@ function load(): Profile {
 let state: Profile = load();
 const subs = new Set<() => void>();
 const beforeReset = new Set<(p: Profile) => void>();
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } }
+function persist() { if (/^thegreatestspader$/i.test(state.name) && state.avatar !== 'k:king') state.avatar = 'k:king'; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } }
 
 /** Server-side coins: when the server holds the balance, free coins and purchases are asked for from the server (it checks its limits and sends the new balance back). wallet.ts wires this up. */
 export const coinLink: { on: boolean; earn: (kind: string, amount: number, key: string) => void; spend: (amount: number) => void } = { on: false, earn: () => {}, spend: () => {} };

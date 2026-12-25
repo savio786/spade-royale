@@ -314,6 +314,8 @@ export const avatarName = (k: string) => (isPhoto(k) ? 'Your photo' : isBuilt(k)
 
 export function AvatarArt({ k }: { k: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  // a short blink-and-smile loop; the table (and reduced-motion devices) show the still picture instead, so card speed is never affected
+  if (k === 'k:king') return <><img className="kv-anim" src="/avatars/k-king.webp" alt="" draggable={false} /><img className="kv-still" src="/avatars/k-king-still.webp" alt="" draggable={false} /></>;
   if (isBuilt(k)) return <BuiltAvatar code={k} />;
   const person = PEOPLE[k];
   const photo = BOT_PHOTO_BY_ID[k];

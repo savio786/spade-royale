@@ -2610,3 +2610,10 @@ body.ios .hcard.deal { animation: dealInLite .34s cubic-bezier(.2,.8,.3,1) both;
 body.ios .fan .hcard, body.ios .tcard { box-shadow: 0 0 0 1px rgba(0,0,0,.25); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 body.ios .fan .hcard.legal { box-shadow: 0 0 0 3px var(--gold); }
 body.ios .fan .hcard { transition: translate .18s ease-out, rotate .18s ease-out, transform .1s; }
+
+/* the moving avatar: animated in the lobby and profiles, a still picture at the table */
+.avatar .kv-anim, .avatar .kv-still { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar .kv-still { display: none; }
+.table-screen .avatar .kv-anim { display: none; }
+.table-screen .avatar .kv-still { display: block; }
+@media (prefers-reduced-motion: reduce) { .avatar .kv-anim { display: none; } .avatar .kv-still { display: block; } }
