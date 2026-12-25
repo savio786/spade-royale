@@ -416,32 +416,38 @@ function seatNow(c: Client, room: Room, paid: boolean): number {
 const browserConflict = (room: Room, id: string) => room.rt.g.seats.some((s) => !!s && !s.bot && sameDevice(s.id, id));
 
 // ---------------- Challenge Play ----------------
-const CHALLENGE = { perDay: 3, minBet: 1_000, maxBet: 50_000, minPlayed: Number(process.env.CHALLENGE_MIN_PLAYED ?? 20) };
+const CHALLENGE = { perDay: 3, minBet: 50_000, maxBet: 2_000_000, minPlayed: Number(process.env.CHALLENGE_MIN_PLAYED ?? 20) };
 /** The day for the daily limit: it starts again at midnight Eastern. */
 const challengeDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+const CHALLENGE_BETS = [50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
 const challengeKey = (id: string) => `challenge-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
 async function challengeUsed(id: string) { return (await getRecord<{ n: number }>(challengeKey(id)).catch(() => null))?.n ?? 0; }
 async function challengeBump(id: string) { await putRecord(challengeKey(id), { n: (await challengeUsed(id)) + 1 }); }
 function challengeInfoMsg(left: number): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: CHALLENGE.minPlayed }; }
+/** Everything a player must pass to sit at a Challenge Play table (to start one or to join one). Returns the reason in words, or null. */
+async function challengeGate(c: Client, p: PlayerHello, bet: number): Promise<string | null> {
+  if (!walletOn()) return 'Challenge Play is not available right now.';
+  if ((p.stats?.played ?? 0) < CHALLENGE.minPlayed) return `Challenge Play opens after you have played ${CHALLENGE.minPlayed} games.`;
+  await c.auth;
+  if (c.player !== p || !c.verified) return 'Your account could not be verified. Close and reopen the game, then try again.';
+  if ((await challengeUsed(p.id)) >= CHALLENGE.perDay) return `You have used your ${CHALLENGE.perDay} Challenge Plays for today. They come back at midnight Eastern.`;
+  await ensureWallet(p.id, await savedCoins(p.id).catch(() => null), p.stats?.coins ?? null);
+  if (((await balanceOf(p.id)) ?? 0) < bet * CHALLENGE_LOSS) return `You need at least ${(bet * CHALLENGE_LOSS).toLocaleString('en-US')} coins to enter, because a loss costs ${CHALLENGE_LOSS}x the entry.`;
+  return null;
+}
+/** Challenge Play is Partners only. The table is open in the lobby so a real partner can join; computer players fill the empty seats after the usual short wait. */
 function startChallenge(c: Client, betIn: number) {
   const p = c.player;
   if (!p) return send(c, { t: 'error', message: 'Say hello first' });
-  if (!walletOn()) return send(c, { t: 'error', message: 'Challenge Play is not available right now.' });
   const bet = Math.round(Number(betIn));
-  if (!(bet >= CHALLENGE.minBet && bet <= CHALLENGE.maxBet)) return send(c, { t: 'error', message: `Choose an entry between ${CHALLENGE.minBet.toLocaleString('en-US')} and ${CHALLENGE.maxBet.toLocaleString('en-US')} coins.` });
-  if ((p.stats?.played ?? 0) < CHALLENGE.minPlayed) return send(c, { t: 'error', message: `Challenge Play opens after you have played ${CHALLENGE.minPlayed} games.` });
+  if (!CHALLENGE_BETS.includes(bet)) return send(c, { t: 'error', message: 'Choose one of the entries on the card.' });
   if (c.room) return send(c, { t: 'error', message: 'You are already sitting at a table' });
   if (c.seating) return;
   void (async () => {
-    await c.auth;
-    if (c.player !== p || !c.verified) return send(c, { t: 'error', message: 'Your account could not be verified. Close and reopen the game, then try again.' });
-    const used = await challengeUsed(p.id);
-    if (used >= CHALLENGE.perDay) return send(c, { t: 'error', message: `You have used your ${CHALLENGE.perDay} Challenge Plays for today. They come back at midnight Eastern.` });
-    await ensureWallet(p.id, await savedCoins(p.id).catch(() => null), p.stats?.coins ?? null);
-    const have = (await balanceOf(p.id)) ?? 0;
-    if (have < bet * CHALLENGE_LOSS) return send(c, { t: 'error', message: `You need at least ${(bet * CHALLENGE_LOSS).toLocaleString('en-US')} coins to enter, because a loss costs ${CHALLENGE_LOSS}x the entry.` });
+    const why = await challengeGate(c, p, bet);
+    if (why) return send(c, { t: 'error', message: why });
     if (c.player !== p || c.room) return;
-    seatClient(c, createRoom({ mode: 'solo', bet, minPoints: -100, maxPoints: 100, city: 'Chicago', isPrivate: true, challenge: true }, p.id, true));
+    seatClient(c, createRoom({ mode: 'partners', bet, minPoints: -100, maxPoints: 100, city: 'Chicago', isPrivate: false, challenge: true }, p.id, false));
   })().catch((e) => { console.error('challenge', e); send(c, { t: 'error', message: 'Could not start Challenge Play. Try again.' }); });
 }
 
@@ -479,7 +485,7 @@ function seatClient(c: Client, room: Room) {
     const seat = ok ? seatNow(c, room, true) : -1;
     if (seat < 0) { pushWallet(p.id, await refundEscrow(p.id)); if (!ok) send(c, { t: 'error', message: 'That table is no longer available' }); return; }
     pushWallet(p.id, left);
-    if (room.rt.g.settings.challenge) { void challengeBump(p.id).catch(() => undefined); room.rt.fillWithBots(400); }   // Challenge Play: the three computer players sit down at once
+    if (room.rt.g.settings.challenge) { void challengeBump(p.id).catch(() => undefined); }
     console.log(`seat timing: auth ${tAuth}ms, bet ${tBet}ms, total ${Date.now() - t0}ms`);   // timing only: no names or ids
   })().catch((e) => { console.error('seat', e); send(c, { t: 'error', message: 'Could not join the table. Try again.' }); }).finally(() => { c.seating = false; });
 }
@@ -600,7 +606,7 @@ function handle(c: Client, m: ClientMsg) {
     case 'unwatch': return stopWatching(c, true);
     case 'quick': {
       const s = sanitize(m.settings);
-      const match = [...rooms.values()].find((r) => !r.code && r.rt.g.phase === 'waiting' && r.rt.g.seats.some((x) => !x) && !(c.player && browserConflict(r, c.player.id)) &&
+      const match = [...rooms.values()].find((r) => !r.code && !r.rt.g.settings.challenge && r.rt.g.phase === 'waiting' && r.rt.g.seats.some((x) => !x) && !(c.player && browserConflict(r, c.player.id)) &&
         r.rt.g.settings.mode === s.mode && r.rt.g.settings.bet === s.bet && r.rt.g.settings.maxPoints === s.maxPoints && r.rt.g.settings.minPoints === s.minPoints);
       return seatClient(c, match ?? createRoom(s, c.player?.id ?? '', false));
     }
@@ -613,6 +619,11 @@ function handle(c: Client, m: ClientMsg) {
     case 'join': {
       const r = rooms.get(m.tableId);
       if (!r || r.code) return send(c, { t: 'error', message: 'Table not found' });
+      if (r.rt.g.settings.challenge) {
+        const p = c.player; if (!p) return;
+        void challengeGate(c, p, r.rt.g.settings.bet).then((why) => { if (why) send(c, { t: 'error', message: why }); else if (c.player === p && !c.room) seatClient(c, r); }).catch(() => send(c, { t: 'error', message: 'Could not join. Try again.' }));
+        return;
+      }
       return seatClient(c, r);
     }
     case 'createPrivate':

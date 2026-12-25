@@ -901,11 +901,11 @@ export function PrivateGameModal({ onClose, onStart, status }: { onClose: () => 
 
 
 // ---------------- Challenge Play ----------------
-const CH_BETS = [1000, 5000, 10000, 25000, 50000];
+const CH_BETS = [50000, 100000, 250000, 500000, 1000000, 2000000];
 export function ChallengeModal({ onClose, onStart, status }: { onClose: () => void; onStart: (r: StartRequest) => void; status: NetStatus }) {
   const p = useProfile();
   const [info, setInfo] = useState<null | { left: number; max: number; minPlayed: number }>(null);
-  const [bet, setBet] = useState(1000);
+  const [bet, setBet] = useState(50000);
   useEffect(() => {
     const off = net.on((m) => { if (m.t === 'challengeInfo') setInfo({ left: m.left, max: m.max, minPlayed: m.minPlayed }); });
     net.send({ t: 'challengeInfo' });
@@ -921,7 +921,7 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
   return (
     <Modal title="Challenge Play" onClose={onClose}>
       <div className="center-col challenge-card">
-        <p><b>You against the three toughest computer players.</b> They play at the top level.</p>
+        <p><b>Partners against the toughest computer players.</b> The table opens in the online lobby, so a real player can join as your partner. If nobody joins in a few seconds, top-level computer players fill the empty seats.</p>
         <div className="challenge-pick" role="group" aria-label="Your entry">
           {CH_BETS.map((b) => <button key={b} className={bet === b ? 'on' : ''} aria-pressed={bet === b} onClick={() => { sfx.click(); setBet(b); }}>{f(b)}</button>)}
         </div>
@@ -934,7 +934,7 @@ export function ChallengeModal({ onClose, onStart, status }: { onClose: () => vo
         {young && info && <p className="note">Challenge Play opens after {info.minPlayed} games. You have played {played}.</p>}
         {!enough && !young && <p className="note">Not enough coins for this entry. Pick a smaller one.</p>}
         {none && <p className="note">You have used today's tries. They come back at midnight Eastern.</p>}
-        <Pill color="red" className="wide-btn" disabled={!ok} onClick={() => onStart({ mode: 'solo', bet, minPoints: -100, maxPoints: 100, via: 'challenge' })}>START CHALLENGE</Pill>
+        <Pill color="red" className="wide-btn" disabled={!ok} onClick={() => onStart({ mode: 'partners', bet, minPoints: -100, maxPoints: 100, via: 'challenge' })}>START CHALLENGE</Pill>
       </div>
     </Modal>
   );

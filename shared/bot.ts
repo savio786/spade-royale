@@ -495,3 +495,5 @@ export function expertPlay(g: GameState, seat: number): Card {
   for (const c of legal) { const v = score.get(c.s + c.r)!; if (v > bestV) { bestV = v; bestC = c; } }
   return bestC;
 }
+
+
