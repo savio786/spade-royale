@@ -91,7 +91,7 @@ function walletLeave(r: Room, id: string) {
   const extra = g.settings.challenge ? (g.phase !== 'waiting' ? g.settings.bet : 0) : g.phase !== 'waiting' && seat >= 0 && g.bids?.[seat] === 0 ? Math.round(g.settings.bet * 0.5) : 0;
   const waiting = g.phase === 'waiting';
   void (async () => {
-    if (waiting) pushWallet(id, await refundEscrow(id));
+    if (waiting) { pushWallet(id, await refundEscrow(id)); if (g.settings.challenge) await challengeBump(id, -1); }   // the game never started: the try is given back
     else { await settleEscrow(id); if (extra) pushWallet(id, await takeUpTo(id, extra)); }
   })().catch((e) => console.error('wallet leave', e));
 }
@@ -420,9 +420,9 @@ const CHALLENGE = { perDay: 3, minBet: 50_000, maxBet: 2_000_000, minPlayed: Num
 /** The day for the daily limit: it starts again at midnight Eastern. */
 const challengeDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const CHALLENGE_BETS = [50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
-const challengeKey = (id: string) => `challenge-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
+const challengeKey = (id: string) => `challenge2-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
 async function challengeUsed(id: string) { return (await getRecord<{ n: number }>(challengeKey(id)).catch(() => null))?.n ?? 0; }
-async function challengeBump(id: string) { await putRecord(challengeKey(id), { n: (await challengeUsed(id)) + 1 }); }
+async function challengeBump(id: string, d = 1) { await putRecord(challengeKey(id), { n: Math.max(0, (await challengeUsed(id)) + d) }); }
 function challengeInfoMsg(left: number): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: CHALLENGE.minPlayed }; }
 /** Everything a player must pass to sit at a Challenge Play table (to start one or to join one). Returns the reason in words, or null. */
 async function challengeGate(c: Client, p: PlayerHello, bet: number): Promise<string | null> {
