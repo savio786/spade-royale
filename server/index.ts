@@ -418,11 +418,11 @@ function seatNow(c: Client, room: Room, paid: boolean): number {
 const browserConflict = (room: Room, id: string) => room.rt.g.seats.some((s) => !!s && !s.bot && sameDevice(s.id, id));
 
 // ---------------- Challenge Play ----------------
-const CHALLENGE = { perDay: 3, minBet: 50_000, maxBet: 2_000_000, minPlayed: Number(process.env.CHALLENGE_MIN_PLAYED ?? 20) };
+const CHALLENGE = { perDay: 10, minBet: 50_000, maxBet: 2_000_000, minPlayed: Number(process.env.CHALLENGE_MIN_PLAYED ?? 20) };
 /** The day for the daily limit: it starts again at midnight Eastern. */
 const challengeDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const CHALLENGE_BETS = [50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
-const challengeKey = (id: string) => `challenge2-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
+const challengeKey = (id: string) => `challenge3-${createHash('sha256').update(id).digest('hex').slice(0, 24)}-${challengeDay()}`;
 async function challengeUsed(id: string) { return (await getRecord<{ n: number }>(challengeKey(id)).catch(() => null))?.n ?? 0; }
 async function challengeBump(id: string, d = 1) { await putRecord(challengeKey(id), { n: Math.max(0, (await challengeUsed(id)) + d) }); }
 // weekly Challenge board: net coins won this week (Monday to Sunday, Eastern). Names only.
