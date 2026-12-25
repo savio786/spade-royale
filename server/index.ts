@@ -11,7 +11,7 @@ import { guardTyped } from './chatguard';
 import { initChatLog, logChat } from './chatlog';
 import type { ClientMsg, GlobalChatLine, PlayerHello, WhoRow, ServerMsg, TableSummary } from '../shared/protocol';
 import { CHALLENGE_LOSS, CHALLENGE_WIN, CITIES, prizeFor, secondPrizeFor, seatsOfSide, type Mode, type PublicStats, type TableSettings } from '../shared/engine';
-import { board, credit, debit, initLeaderboard, touch } from './leaderboard';
+import { board, credit, debit, hasEarned, initLeaderboard, touch } from './leaderboard';
 import { initAudit, noteWin } from './audit';
 import { deleteRecord, getRecord, putRecord, storageKind } from './storage';
 import { createHash } from 'crypto';
@@ -445,11 +445,11 @@ async function boardRows() {
   const b = await getRecord<CBoard>(`challengeboard-${boardWeek()}`).catch(() => null);
   return Object.values(b?.rows ?? {}).filter((r) => r.net > 0).sort((a, b2) => b2.net - a.net).slice(0, 10);
 }
-function challengeInfoMsg(left: number): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: CHALLENGE.minPlayed }; }
+function challengeInfoMsg(left: number, experienced = false): ServerMsg { return { t: 'challengeInfo', left, max: CHALLENGE.perDay, minBet: CHALLENGE.minBet, maxBet: CHALLENGE.maxBet, minPlayed: experienced ? 0 : CHALLENGE.minPlayed }; }
 /** Everything a player must pass to sit at a Challenge Play table (to start one or to join one). Returns the reason in words, or null. */
 async function challengeGate(c: Client, p: PlayerHello, bet: number): Promise<string | null> {
   if (!walletOn()) return 'Challenge Play is not available right now.';
-  if ((p.stats?.played ?? 0) < CHALLENGE.minPlayed) return `Challenge Play opens after you have played ${CHALLENGE.minPlayed} games.`;
+  if ((p.stats?.played ?? 0) < CHALLENGE.minPlayed && !hasEarned(p.id)) return `Challenge Play opens after you have played ${CHALLENGE.minPlayed} games.`;
   await c.auth;
   if (c.player !== p || !c.verified) return 'Your account could not be verified. Close and reopen the game, then try again.';
   if ((await challengeUsed(p.id)) >= CHALLENGE.perDay) return `You have used your ${CHALLENGE.perDay} Challenge Plays for today. They come back at midnight Eastern.`;
@@ -635,7 +635,7 @@ function handle(c: Client, m: ClientMsg) {
     case 'challengeBoard': { void boardRows().then((rows) => send(c, { t: 'challengeBoard', rows, endsAt: boardEndsAt() })).catch(() => undefined); return; }
     case 'challengeInfo': {
       const p = c.player; if (!p) return;
-      void challengeUsed(p.id).then((n) => send(c, challengeInfoMsg(Math.max(0, CHALLENGE.perDay - n)))).catch(() => undefined);
+      void challengeUsed(p.id).then((n) => send(c, challengeInfoMsg(Math.max(0, CHALLENGE.perDay - n), hasEarned(p.id)))).catch(() => undefined);
       return;
     }
     case 'challenge': return startChallenge(c, m.bet);

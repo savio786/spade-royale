@@ -119,6 +119,9 @@ export function board(id?: string) {
   };
 }
 
+/** True when the server has already credited this player with winnings (so they are not new, whatever this device's counter says). */
+export function hasEarned(id: string) { return (store.allTime[id]?.earnings ?? 0) > 0 || (store.players[id]?.earnings ?? 0) > 0; }
+
 /** Read-only copy of this week's and the all-time totals (for the owner's review page). */
 export function snapshot() {
   rollover();
