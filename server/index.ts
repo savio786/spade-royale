@@ -240,7 +240,7 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean,
     for (const side of g.winners) for (const seat of seatsOfSide(g.settings.mode, side)) {
       winnerSeats.add(seat);
       const s = g.seats[seat];
-      if (s && !s.bot && !g.settings.challenge) { credit(s, boardWin); noteWin(s.id, 'online', prize); }
+      if (s && !s.bot) { credit(s, boardWin); if (!g.settings.challenge) noteWin(s.id, 'online', prize); }   // Challenge wins also count on the main weekly board, at the entry amount (not the 4x payout)
     }
     // solo: 2nd place gets their bet back in coins (their client refunds it) and the stake on the board; third and fourth lose the stake from the board
     const second = !g.settings.challenge && solo && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
