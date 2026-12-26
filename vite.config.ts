@@ -16,7 +16,9 @@ function crowsHtml(): Plugin {
     transformIndexHtml(html) {
       return html
         // catch the browser's one-time "you can install this" signal before the game has even loaded
-        .replace('<head>', `<head>\n    <script>window.__crowsBip=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__crowsBip=e;dispatchEvent(new Event('crowsbip'));});addEventListener('appinstalled',function(){window.__crowsBip=null;window.__crowsInstalled=true;dispatchEvent(new Event('crowsbip'));});</script>`)
+        // crows-haven.vercel.app/?reset wipes everything the game saved on this device (old data, old saved copies of the
+        // game) before any of the game loads — a clean start for a phone that keeps crashing
+        .replace('<head>', `<head>\n    <script>if(/[?&]reset\\b/.test(location.search)){try{localStorage.clear();sessionStorage.clear();}catch(e){}var go=function(){location.replace('/?fresh='+Date.now()+'#play')};var w=[];try{if(navigator.serviceWorker)w.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));if(window.caches)w.push(caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}));}catch(e){}Promise.all(w).then(go,go);setTimeout(go,3000);if(window.stop)window.stop();}</script>\n    <script>window.__crowsBip=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__crowsBip=e;dispatchEvent(new Event('crowsbip'));});addEventListener('appinstalled',function(){window.__crowsBip=null;window.__crowsInstalled=true;dispatchEvent(new Event('crowsbip'));});</script>`)
         .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${CROWS_DESC}" />`)
         .replace(/<meta name="keywords"[^>]*>/, '<meta name="keywords" content="crows haven, partnership card game, trick-taking card game, bidding card game, nest card game" />')
         .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="${CROWS_URL}" />`)
