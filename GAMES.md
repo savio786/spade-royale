@@ -70,6 +70,10 @@ Crows Haven-only files:
   of what was on screen (screen, phase, hand, element / picture / animation counts, minutes playing) — nothing personal.
   If the game didn't close normally, the next visit shows them in Settings and sends them to the server
   (POST /diag; newest 200 at GET /diag on the Crows server).
+- `src/crows/lite.ts` — lite mode (2026-12-26, for the owner's iPhone X / iOS 16 crashes): no decorative motion, glows or
+  blurs (lobby background, sparkles, flying crow, card flights); the game is unchanged. Automatically on for iPhones/iPads
+  on iOS 16 or older and devices reporting ≤ 4 GB memory; Settings → Lite mode changes it. Reports and notification
+  updates are sent as plain text, because Safari refuses the other kind of request when it needs the server's say-so first.
 - `src/crows/CrowsExtras.tsx` — pictures. Players pick from 12 AI portraits, cartoon characters (drawn people + robot,
   alien, pirate…), animals, things and flowers, or their own photo. Computer players always use the 82 AI portraits
   (40 of Crows Haven's own + the 42 Spades ones from `public/brand/bots/`)

@@ -32,7 +32,7 @@ export function useCardFlight(trick: Play[], round: number, winner: number | nul
   const fromHand = useRef(new Map<string, { x: number; y: number; at: number }>());
   const seen = useRef(trick.length);
   const on = typeof window !== 'undefined' && typeof Element.prototype.animate === 'function'
-    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !document.body.classList.contains('crows-lite');
 
   const seatCentre = (seat: number) => {
     const el = document.querySelector(`.crows-screen .seat-${pos(seat)} .seat-av`);

@@ -16,6 +16,7 @@ import { CROWS_BETS, crowsCity, prizeOf, suggestedCrowsBet } from './wallet';
 export type { LobbyTable };
 import { listTables, onlineAvailable, type LobbyTable } from './online';
 import { clearLastCrash, diagState, lastCrash } from './diag';
+import { liteAuto, liteChoice, liteOn, setLite } from './lite';
 import { disablePush, enablePush, markPushAsked, setPushPrefs, shouldOfferPush, syncPush, usePush, type PushPrefs } from './push';
 
 const Art = ({ n, c = 'lobby-img' }: { n: string; c?: string }) => <img className={c} src={`/ui/lobby/${n}.webp`} alt="" aria-hidden="true" draggable={false} />;
@@ -31,7 +32,7 @@ const GlobeOrbit = () => (
     <span className="orbit-ring back" />
     <span className="orbit-globe"><GlobeArt /></span>
     <span className="orbit-ring front" />
-    <FlyingCrow />
+    {!liteOn() && <FlyingCrow />}
   </span>
 );
 
@@ -460,6 +461,7 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       {row('Sound', p.settings.sound, 'sound')}
       {row('Vibration', p.settings.vibrate, 'vibrate')}
       {row('Bigger cards', !!p.settings.bigCards, 'bigCards')}
+      <LiteRow />
       <NotifySettings />
       <CrashNote />
       <div className="crows-set-btns">
@@ -471,6 +473,18 @@ function SettingsModal({ installed, onClose, onAction }: { installed: boolean; o
       </div>
       <p className="crows-small-note">Crows Haven · free coins only, nothing to buy · your progress is saved on this device</p>
     </Modal>
+  );
+}
+
+/** Lite mode switch: fewer decorative effects, for older phones. */
+function LiteRow() {
+  const [, bump] = useState(0);
+  const on = liteOn();
+  return (
+    <label className="crows-set-row"><span>Lite mode <small className="crows-lite-hint">{liteChoice() === 'auto' ? (liteAuto() ? '(on for this phone)' : '(auto)') : ''}</small></span>
+      <input type="checkbox" checked={on} onChange={() => { sfx.click(); setLite(on ? 'off' : 'on'); bump((x) => x + 1); }} aria-label="Lite mode" />
+      <span className="ct-switch" aria-hidden="true"><i>{on ? 'ON' : 'OFF'}</i></span>
+    </label>
   );
 }
 

@@ -309,3 +309,12 @@ body.crows-site { background: var(--wine-3, #16020b); }
 .crows-crash b { font: 400 22px var(--display); letter-spacing: .5px; }
 .crows-crash p { margin: 4px 0; font-size: 13px; line-height: 1.35; color: #ffe1e6; }
 .crows-crash-trail, .crows-crash-ua { font-family: ui-monospace, Menlo, monospace; font-size: 11px !important; opacity: .85; word-break: break-word; }
+
+/* lite mode for older phones: no decorative motion, glows or blurs (the game itself is unchanged) */
+body.crows-lite .lobby-aurora, body.crows-lite .promo-sparkles, body.crows-lite .crow-orbit { display: none !important; }
+body.crows-lite *, body.crows-lite *::before, body.crows-lite *::after {
+  animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0s !important; transition-delay: 0s !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; will-change: auto !important; }
+body.crows-lite .table-shape .au, body.crows-lite .table-shape .flash { display: none; }
+.crows-lite-hint { font: 400 14px var(--body); opacity: .7; letter-spacing: 0; }

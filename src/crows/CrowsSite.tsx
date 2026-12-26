@@ -14,8 +14,9 @@ import { CrowsLobby, CrowsOnlineLobby, GAME_POINTS, PlayModal, type LobbyAction 
 import { crowsCity, notEnough, refundUnfinished } from './wallet';
 import { startPushSync } from './push';
 import { startDiag } from './diag';
-// the crash recorder starts as soon as the Crows Haven site loads
-if (typeof window !== 'undefined') startDiag();
+import { applyLite } from './lite';
+// lite mode for older phones and the crash recorder start as soon as the Crows Haven site loads
+if (typeof window !== 'undefined') { applyLite(); startDiag(); }
 import { profile, useProfile } from '../lib/profile';
 import { continueAsGuest, finishNewGuest, notifyReturning } from '../lib/guest';
 import { sfx } from '../lib/sound';

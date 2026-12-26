@@ -40,7 +40,7 @@ function times() {
 async function post(path: string, body: object, keepalive = false) {
   const base = crowsServer(), secret = deviceSecret();
   if (!base || !secret) throw new Error('The game server can’t be reached right now.');
-  const r = await fetch(base + path, { method: 'POST', keepalive, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pid: profile.get().id, secret, ...body }) });
+  const r = await fetch(base + path, { method: 'POST', keepalive, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ pid: profile.get().id, secret, ...body }) });   // plain text: Safari allows it without asking the server first
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.ok === false) throw new Error(j.message || 'Something went wrong — please try again.');
   return j;

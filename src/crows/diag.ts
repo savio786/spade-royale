@@ -4,7 +4,7 @@
 // If the game didn't close normally last time, those notes are sent to the game server and shown in Settings.
 import { crowsServer } from './online';
 
-type Note = { t: number; up: number; screen: string; phase?: string; round?: number; cards?: number; trick?: number; online?: boolean; nodes: number; anims: number; imgs: number; vis: string };
+type Note = { lite?: boolean; t: number; up: number; screen: string; phase?: string; round?: number; cards?: number; trick?: number; online?: boolean; nodes: number; anims: number; imgs: number; vis: string };
 export type CrashReport = { at: number; ua: string; screen: string; dpr: number; standalone: boolean; notes: Note[]; background: boolean; version: string };
 const LIVE = 'crowsDiagLive', LAST = 'crowsDiagLast';
 const started = Date.now();
@@ -22,7 +22,7 @@ function note() {
   try { anims = document.getAnimations().length; } catch { /* old browser */ }
   const n: Note = {
     t: Date.now(), up: Math.round((Date.now() - started) / 1000), screen: String(state.screen ?? '?'),
-    phase: state.phase, round: state.round, cards: state.cards, trick: state.trick, online: state.online,
+    phase: state.phase, round: state.round, lite: document.body.classList.contains('crows-lite'), cards: state.cards, trick: state.trick, online: state.online,
     nodes: document.getElementsByTagName('*').length, anims, imgs: document.images.length, vis: document.visibilityState,
   };
   notes = [...notes.slice(-29), n];
@@ -39,9 +39,10 @@ export function startDiag() {
       standalone: matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true,
       notes: prev.notes.slice(-15), background: last.vis === 'hidden', version: String(import.meta.env.VITE_BUILD_ID ?? document.querySelector('script[type=module]')?.getAttribute('src') ?? ''),
     };
-    save(LAST, report);
+    if (!report.background) save(LAST, report);   // a closed app in the background isn't a crash worth showing
     const base = crowsServer();
-    if (base) void fetch(`${base}/diag`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(report), keepalive: true }).catch(() => {});
+    // sent as plain text: Safari refuses the other kind of request when it needs the server's say-so first
+    if (base) void fetch(`${base}/diag`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(report) }).catch(() => {});
   }
   note();
   setInterval(note, 3000);
