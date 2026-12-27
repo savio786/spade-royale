@@ -84,7 +84,7 @@ async function findInFile(n: bigint): Promise<string> {
 /** City and state for IPv6 addresses ("" when unknown or while the table is still being unpacked after a restart). */
 export async function lookupV6(ips: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const ok = ready || (await Promise.race([ensureTable(), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]));
+  const ok = ready || (await Promise.race([ensureTable(), new Promise<boolean>((r) => setTimeout(() => r(false), 30000))]));
   for (const ip of new Set(ips)) {
     const c = cache.get(ip); if (c !== undefined) { out.set(ip, c); continue; }
     const n = v6ToBig(ip); if (n === null) { out.set(ip, ''); continue; }
@@ -95,5 +95,8 @@ export async function lookupV6(ips: string[]): Promise<Map<string, string>> {
   }
   return out;
 }
+
+/** Unpack the address table in the background right after a start, so the first admin visit already has places. */
+export function warmV6(): void { void ensureTable(); }
 
 export function cachedV6(ip: string): string { return cache.get(ip) ?? ''; }

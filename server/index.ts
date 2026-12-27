@@ -25,6 +25,7 @@ import { unsubApi } from './announce';
 import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
+import { warmV6 } from './geo6';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { initPoll, pollView, pollVote } from './poll';
@@ -1095,7 +1096,8 @@ const http = createServer((req, res) => {
   if (REDIRECT_TO) { res.writeHead(301, { location: REDIRECT_TO + (req.url || '/'), 'cache-control': 'no-store' }); return res.end(); }
   if (req.url?.startsWith('/api/')) return api(req, res);
   if (!existsSync(DIST)) { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('Spade Haven server running. Build the client (npm run build) to serve it here.'); }
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath = '/';
+  try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('Bad request'); }   // a malformed address (a stray %) used to crash the whole server
   // Google Play app (Trusted Web Activity) ↔ website link. Set ANDROID_PACKAGE and ANDROID_CERT_SHA256 (comma-separated if several) in Render.
   if (urlPath === '/.well-known/assetlinks.json' && process.env.ANDROID_PACKAGE && process.env.ANDROID_CERT_SHA256) {
     const fingerprints = process.env.ANDROID_CERT_SHA256.split(',').map((f) => f.trim().toUpperCase()).filter(Boolean);
@@ -1105,7 +1107,7 @@ const http = createServer((req, res) => {
   let file = normalize(join(DIST, urlPath));
   if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html');
   const type = urlPath === '/.well-known/windows-app-web-link' ? 'application/json' : MIME[extname(file)] || 'application/octet-stream';
-  const headers: Record<string, string> = { 'content-type': type };
+  const headers: Record<string, string> = { 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' };
   // ?download → save as the original file (e.g. store artwork as .png, not converted by the browser)
   if (/[?&]download\b/.test(req.url || '') && urlPath.startsWith('/brand/')) headers['content-disposition'] = `attachment; filename="${urlPath.split('/').pop()}"`;
   // Video is streamed in pieces (browsers, iPhones especially, ask for byte ranges), not read whole into memory.
@@ -1129,11 +1131,16 @@ const http = createServer((req, res) => {
   res.end(readFileSync(file));
 });
 
-const wss = new WebSocketServer({ server: http, path: '/ws' });
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 128 * 1024 });   // game messages are tiny; the default allows 100 MB
 wss.on('connection', (ws, req) => {
   const c: Client = { since: Date.now(), ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), ws, player: null, room: null, unsub: null, verified: false, auth: null, fops: [], gifts: [], chats: [] };
   clients.add(c);
+  let burstAt = Date.now(), burst = 0;
   ws.on('message', (raw) => {
+    // a normal player sends a handful of messages a second: ignore floods, and hang up on extreme ones
+    const now = Date.now(); if (now - burstAt > 5000) { burstAt = now; burst = 0; }
+    if (++burst > 400) { ws.terminate(); return; }
+    if (burst > 120) return;
     try { handle(c, JSON.parse(String(raw))); } catch (e) { send(c, { t: 'error', message: 'Bad message' }); }
   });
   ws.on('close', () => {
@@ -1141,6 +1148,10 @@ wss.on('connection', (ws, req) => {
     if (c.verified && c.player) void presenceChanged(c.player.id); // friends see them go offline
   });
 });
+
+// One stray error must not take every table down with it: log it and carry on.
+process.on('uncaughtException', (e) => { console.error('uncaught exception', e); });
+process.on('unhandledRejection', (e) => { console.error('unhandled rejection', e); });
 
 // Render stops the old server when a new version goes live: warn everyone first.
 process.on('SIGTERM', () => { void shutdown(); });
@@ -1160,6 +1171,7 @@ async function shutdown() {
 Promise.all([initLeaderboard(), initPayments(), initReferrals(), initPoll(), initModeration(), initChatLog(), initAudit(), initWallet()]).then(() => {
   http.listen(PORT, () => console.log(`Spade Haven server on http://localhost:${PORT} (ws path /ws) · storage: ${storageKind}`));
   startHandoffWatch();
+  setTimeout(warmV6, 10_000);   // unpack the IPv6 place table in the background so the admin page has states right away
 });
 
 // Render's free plan sleeps after 15 idle minutes; with KEEP_AWAKE=1 the server visits itself every 10 minutes.
