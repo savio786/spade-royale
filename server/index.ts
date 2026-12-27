@@ -246,7 +246,7 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean,
     const second = !g.settings.challenge && solo && g.placements?.length > 1 && !winnerSeats.has(g.placements[1]) ? g.placements[1] : -1;
     const sec = second >= 0 ? g.seats[second] : null;
     if (sec && !sec.bot) credit(sec, g.settings.bet);
-    if (winnerSeats.size && !g.settings.challenge) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.bet); });
+    if (winnerSeats.size) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.challenge ? g.settings.bet * CHALLENGE_LOSS : g.settings.bet); });   // Challenge: a loss takes off 2x the entry, the same as the coins
     walletPayout(room, winnerSeats, second);
     setTimeout(() => { if (room.clients.size === 0) closeRoom(room); }, 60_000);
   };
