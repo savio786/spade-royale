@@ -3,6 +3,7 @@
 import { randomBytes } from 'crypto';
 import { getRecord, nextNumber, putRecord } from './storage';
 import { availability, reserveIfFree, takeName } from './names';
+import { raiseStats } from './history';
 
 export interface Account {
   id: string;
@@ -72,7 +73,8 @@ export async function renameAccount(id: string, key: string, raw: unknown): Prom
 
 export async function loadAccount(id: string, key: string) {
   const a = await getRecord<Account>(acctKey(id));
-  return a && a.key === key ? pub(a) : null;
+  if (!a || a.key !== key) return null;
+  return { ...pub(a), profile: await raiseStats(a.profile, a.id) };   // games and wins never show less than the server counted
 }
 
 export async function saveProgress(id: string, key: string, profile: Record<string, unknown>, updatedAt: number) {
@@ -80,7 +82,7 @@ export async function saveProgress(id: string, key: string, profile: Record<stri
   if (!a || a.key !== key) return { ok: false as const, status: 403 };
   if (updatedAt < a.updatedAt) return { ok: false as const, status: 409, account: pub(a) }; // server has newer progress
   // the name is only ever changed through renameAccount (which keeps names unique), never by a saved profile
-  a.profile = { ...profile, id: a.id, name: a.name, provider: a.kind ?? 'guest' };
+  a.profile = await raiseStats({ ...profile, id: a.id, name: a.name, provider: a.kind ?? 'guest' }, a.id);
   a.updatedAt = updatedAt;
   await putRecord(acctKey(id), a);
   return { ok: true as const, status: 200 };
@@ -90,7 +92,7 @@ export async function restoreByCode(code: string) {
   const ref = await getRecord<{ id: string }>(codeKey(code));
   if (!ref) return null;
   const a = await getRecord<Account>(acctKey(ref.id));
-  return a ? pub(a) : null;
+  return a ? { ...pub(a), profile: await raiseStats(a.profile, a.id) } : null;
 }
 
 /** The account's name when `key` is its secret (proves this connection really is that player), otherwise null. */

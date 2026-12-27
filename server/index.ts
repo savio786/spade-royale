@@ -26,6 +26,7 @@ import { trackApi } from './analytics';
 import { deleteAccount } from './deleteAccount';
 import { mailConfigured, sendMail } from './mail';
 import { warmV6 } from './geo6';
+import { noteGame } from './history';
 import { SUSPENDED_MESSAGE, addReport, initModeration, isBanned, isDeviceBanned, isMuted, mutedMessage, flagLookalike, noteDevice, noteIp, sameDevice, strike, strikeCount } from './moderation';
 import { cleanChat } from './profanity';
 import { initPoll, pollView, pollVote } from './poll';
@@ -248,6 +249,8 @@ function createRoom(settings: TableSettings, hostId: string, isPrivate: boolean,
     const sec = second >= 0 ? g.seats[second] : null;
     if (sec && !sec.bot) credit(sec, g.settings.bet);
     if (winnerSeats.size) g.seats.forEach((s, seat) => { if (s && !s.bot && !winnerSeats.has(seat) && seat !== second) debit(s, g.settings.challenge ? g.settings.bet * CHALLENGE_LOSS : g.settings.bet); });   // Challenge: a loss takes off 2x the entry, the same as the coins
+    // the server keeps every human player's game in their history (a win, 2nd place in solo, or a loss)
+    g.seats.forEach((s, seat) => { if (s && !s.bot && s.id) noteGame(s.id, { t: Date.now(), m: g.settings.mode, b: g.settings.bet, c: String(g.settings.city ?? ''), ch: g.settings.challenge ? 1 : 0, r: winnerSeats.has(seat) ? 'W' : seat === second ? '2' : 'L' }); });
     walletPayout(room, winnerSeats, second);
     setTimeout(() => { if (room.clients.size === 0) closeRoom(room); }, 60_000);
   };

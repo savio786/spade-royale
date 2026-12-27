@@ -26,6 +26,20 @@ async function api<T>(path: string, init?: RequestInit): Promise<T | null> {
   } catch { return null; }
 }
 
+const hi = (a: unknown, b: unknown) => Math.max(Number(a) || 0, Number(b) || 0);
+function mergeCounts<T extends Record<string, number>>(a?: T | null, b?: T | null): T | undefined {
+  if (!a || !b) return (a ?? b) ?? undefined;
+  const out = { ...a, ...b } as Record<string, number>;
+  for (const k of Object.keys(out)) out[k] = hi(a[k], b[k]);
+  return out as T;
+}
+function mergeCard(a?: Profile['card'] | null, b?: Profile['card'] | null): Profile['card'] | undefined {
+  if (!a || !b) return (a ?? b) ?? undefined;
+  const rings: Record<string, number> = {};
+  for (const k of new Set([...Object.keys(a.rings ?? {}), ...Object.keys(b.rings ?? {})])) rings[k] = hi(a.rings?.[k], b.rings?.[k]);
+  return { ...a, ...b, nil: hi(a.nil, b.nil), nilMade: hi(a.nilMade, b.nilMade), blind: hi(a.blind, b.blind), blindMade: hi(a.blindMade, b.blindMade), rings } as Profile['card'];
+}
+
 export function applyAccount(a: Account, base?: Profile | null) {
   const local = base ?? profile.get();
   const server = a.profile as Profile | null;
@@ -36,6 +50,10 @@ export function applyAccount(a: Account, base?: Profile | null) {
     id: a.id, name: a.name, provider: kind, email: a.email ?? null, guestKey: a.key, guestCode: a.code,
     updatedAt: useServer ? a.updatedAt : local.updatedAt,
   };
+  // never lose progress: whichever copy wins, games, wins, nils and rings keep the higher figure from either copy
+  next.stats = mergeCounts(local.stats, server?.stats) as Profile['stats'];
+  next.card = mergeCard(local.card, server?.card) as Profile['card'];
+  if (next.card) next.card = { ...next.card, last5: (useServer ? server?.card?.last5 : local.card?.last5) ?? next.card.last5 } as Profile['card'];   // the latest results come from the newer copy
   profile.replace(next);
   if (kind === 'guest') writeVault({ id: a.id, key: a.key, code: a.code, name: a.name, profile: next });
   else if (readVault()?.id === a.id) { try { localStorage.removeItem(VAULT); } catch { /* ignore */ } } // the guest became a real account

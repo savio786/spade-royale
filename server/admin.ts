@@ -13,6 +13,7 @@ import { giftCoins, MAX_GIFT } from './referrals';
 import { reviewReport } from './review';
 import { searchChatLog } from './chatlog';
 import { recipients, sendAll, sendTest, status as mailStatus, mailConfigured } from './announce';
+import { raiseStats } from './history';
 import { chatAccessList, chatOpenWindow, grantChatDays, setChatOpen } from './payments';
 
 const KEY = (process.env.ADMIN_KEY || '').trim();
@@ -104,7 +105,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse, url: U
     const m = playerModeration(id);
     await warmPlaces(m.ips.map((x) => x.ip));
     const ips = await Promise.all(m.ips.map(async (x) => ({ ...x, place: await placeDetail(x.ip) })));
-    const st = ((a.profile as Record<string, unknown> | null)?.stats ?? {}) as Record<string, number>;
+    const st = ((await raiseStats(a.profile as Record<string, unknown> | null, id) as Record<string, unknown> | null)?.stats ?? {}) as Record<string, number>;
     const chat = searchChatLog({ player: id, limit: 30 }).rows;
     return json(res, 200, { id, name: a.name, kind: a.kind ?? 'guest', email: a.email ?? '', joined: a.createdAt || 0, lastSaved: a.updatedAt || 0, played: Number(st.played) || 0, won: Number(st.won) || 0, ban: m.ban, mute: m.mute, reportsAgainst: m.reportsAgainst, reportsMade: m.reportsMade, ips, chat });
   }
