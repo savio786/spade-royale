@@ -47,10 +47,29 @@ export const isVip = (playerId: string) => active(store.vipUntil[playerId]);
 export function hasChatPass(playerId: string) {
   return active(store.chatUntil[playerId]) || isVip(playerId) || chatOpenUntil() > 0;
 }
-/** Owner's free typing window: everyone can type from openFrom to openUntil. Returns the end time while it is open right now, else 0. */
-export function chatOpenUntil() { const u = store.openUntil ?? 0, f = store.openFrom ?? 0, n = Date.now(); return u > n && f <= n ? u : 0; }
-/** The window as saved (it may start in the future): { from, until } or null. */
-export function chatOpenWindow() { const u = store.openUntil ?? 0; return u > Date.now() ? { from: store.openFrom ?? 0, until: u } : null; }
+// ---- the monthly free-chat weekend: everyone can type from the first Saturday of each month, 12:00 am Eastern, to the end of that Sunday ----
+const ET = 'America/New_York';
+const etDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: ET, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);   // 2027-01-02
+const etHour = (ms: number) => Number(new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: '2-digit', hourCycle: 'h23' }).format(ms));
+/** The instant that Eastern-time midnight starts on this calendar day (months/days may overflow, e.g. day 33). */
+function etMidnight(y: number, m: number, d: number) {
+  const day = new Date(Date.UTC(y, m - 1, d, 12));
+  const want = day.toISOString().slice(0, 10);
+  for (const off of [5, 4]) { const t = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), off); if (etDay(t) === want && etHour(t) === 0) return t; }
+  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 5);
+}
+/** This month's free weekend (first Saturday 00:00 ET to Monday 00:00 ET) while it is on right now, else null. Turn off with MONTHLY_FREE_CHAT=0. */
+export function monthlyFreeWeekend(now = Date.now()): { from: number; until: number } | null {
+  if (process.env.MONTHLY_FREE_CHAT === '0') return null;
+  const [y, m] = etDay(now).split('-').map(Number);
+  let sat = 1; while (new Date(Date.UTC(y, m - 1, sat, 12)).getUTCDay() !== 6) sat++;
+  const from = etMidnight(y, m, sat), until = etMidnight(y, m, sat + 2);
+  return now >= from && now < until ? { from, until } : null;
+}
+/** Free typing window for everyone: the owner's own window (from admin) or the monthly free weekend. Returns the end time while it is open right now, else 0. */
+export function chatOpenUntil() { const u = store.openUntil ?? 0, f = store.openFrom ?? 0, n = Date.now(); return Math.max(u > n && f <= n ? u : 0, monthlyFreeWeekend(n)?.until ?? 0); }
+/** The window as saved (it may start in the future): { from, until } or null. The monthly weekend is shown while it is on. */
+export function chatOpenWindow() { const u = store.openUntil ?? 0; return u > Date.now() ? { from: store.openFrom ?? 0, until: u } : monthlyFreeWeekend(); }
 export function setChatOpen(from: number, until: number) { store.openFrom = until > 0 ? from : 0; store.openUntil = until; save(); }
 
 /** Everyone whose chat is on right now, for the owner's Admin page: from a Chat Pass (paid or free invite days), VIP, or both. until: ms epoch, -1 = lifetime. */
