@@ -122,6 +122,7 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange: (k:
       <div className="avatar-grid" role="radiogroup" aria-label="Choose an avatar">
         <span className="ap-group">People</span>
         {/^thegreatestspader$/i.test(profile.get().name) && tile('k:king')}
+        {/^queen$/i.test(profile.get().name) && tile('k:queen')}
         {[...PEOPLE_KEYS, ...MORE_PEOPLE_KEYS].map(tile)}
         <span className="ap-group">Animals & characters</span>
         {AVATAR_KEYS_LIST.filter((k) => !PEOPLE_KEYS.includes(k) && !MORE_PEOPLE_KEYS.includes(k)).map(tile)}

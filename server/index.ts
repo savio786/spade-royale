@@ -807,7 +807,12 @@ function cleanStats(v: unknown): PublicStats | undefined {
 
 /** One private moving avatar, only for the owner's own account name (nobody else can send this key: cleanAvatar turns it into the default). */
 /** The moving king is TheGreatestSpader's to wear, but it is a choice: only kept when the client says so, so they can pick another picture any time. */
-function kingFor(name: unknown, avatar: unknown) { return /^thegreatestspader$/i.test(String(name ?? '').trim()) && avatar === 'k:king' ? 'k:king' : null; }
+function kingFor(name: unknown, avatar: unknown) {
+  const n = String(name ?? '').trim();
+  if (/^thegreatestspader$/i.test(n) && avatar === 'k:king') return 'k:king';
+  if (/^queen$/i.test(n) && avatar === 'k:queen') return 'k:queen';   // her own private portrait: only the account named Queen
+  return null;
+}
 /** Only built-in avatar keys or uploaded photo ids are passed on to other players. */
 function cleanAvatar(v: unknown) { const s = String(v ?? ''); return /^(a\d{1,2}|p\d{1,2}|u:[a-f0-9]{24}|c:[0-9a-z]{8})$/.test(s) ? s : 'a1'; }
 

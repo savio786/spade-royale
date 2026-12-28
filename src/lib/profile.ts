@@ -28,6 +28,7 @@ export interface Profile {
   lastTable: { bet: number; minPoints: number; maxPoints: number } | null;
   chatUntil: number;            // Chat Pass: ms epoch it runs until, -1 = lifetime, 0 = none
   founder: number;              // Founder Pass number (1–50), 0 = not a founder
+  queenGiven?: boolean;         // the account named Queen got her moving portrait once; after that the picture is hers to change
   kingGiven?: boolean;          // TheGreatestSpader got the moving king once; after that the picture is theirs to change
   vipUntil: number;             // VIP Club: ms epoch it runs until (paid on Stripe), 0 = none
   guestKey: string | null;      // guest account secret (server-side saved progress)
@@ -150,6 +151,7 @@ function load(): Profile {
       // VIP is a paid membership with an end date
       p.vip = p.vipUntil === -1 || p.vipUntil > Date.now();
       if (/^thegreatestspader$/i.test(p.name) && !p.kingGiven) { p.avatar = 'k:king'; p.kingGiven = true; }
+      if (/^queen$/i.test(p.name) && !p.queenGiven) { p.avatar = 'k:queen'; p.queenGiven = true; }
       // weekly rollover
       if (p.weekKey !== weekKey()) {
         p.weekEarnings = 0;

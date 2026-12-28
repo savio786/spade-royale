@@ -310,11 +310,12 @@ export const MORE_PEOPLE_KEYS = Object.keys(MORE_PEOPLE);
 /** People first (most realistic), then animals and characters. */
 export const AVATAR_KEYS = [...PEOPLE_KEYS, ...MORE_PEOPLE_KEYS, ...Object.keys(AVATARS), ...Object.keys(MORE_CHARS)];
 export const isPhoto = (k: string) => k.startsWith('u:');
-export const avatarName = (k: string) => (k === 'k:king' ? 'The King' : isPhoto(k) ? 'Your photo' : isBuilt(k) ? 'Your design' : BOT_PHOTO_BY_ID[k]?.name ?? PEOPLE[k]?.name ?? MORE_PEOPLE[k] ?? MORE_CHARS[k] ?? AVATARS[k]?.name ?? 'Player');
+export const avatarName = (k: string) => (k === 'k:king' ? 'The King' : k === 'k:queen' ? 'The Queen' : isPhoto(k) ? 'Your photo' : isBuilt(k) ? 'Your design' : BOT_PHOTO_BY_ID[k]?.name ?? PEOPLE[k]?.name ?? MORE_PEOPLE[k] ?? MORE_CHARS[k] ?? AVATARS[k]?.name ?? 'Player');
 
 export function AvatarArt({ k }: { k: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   // a short blink-and-smile loop; the table (and reduced-motion devices) show the still picture instead, so card speed is never affected
+  if (k === 'k:queen') return <><img className="kv-anim" src="/avatars/k-queen.webp" alt="" draggable={false} /><img className="kv-still" src="/avatars/k-queen-still.webp" alt="" draggable={false} /></>
   if (k === 'k:king') return <><img className="kv-anim" src="/avatars/k-king.webp" alt="" draggable={false} /><img className="kv-still" src="/avatars/k-king-still.webp" alt="" draggable={false} /></>;
   if (isBuilt(k)) return <BuiltAvatar code={k} />;
   const person = PEOPLE[k];
