@@ -2609,7 +2609,7 @@ body.ios .hcard.deal { animation: dealInLite .34s cubic-bezier(.2,.8,.3,1) both;
 @keyframes dealInLite { 0% { transform: translate3d(calc(var(--x, 0px) * -.85), -280px, 0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate3d(0, 0, 0); opacity: 1; } }
 body.ios .fan .hcard, body.ios .tcard { box-shadow: 0 0 0 1px rgba(0,0,0,.25); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 body.ios .fan .hcard.legal { box-shadow: 0 0 0 3px var(--gold); }
-body.ios .fan .hcard { transition: translate .18s ease-out, rotate .18s ease-out, transform .1s; }
+body.ios .fan .hcard { transition: translate .12s ease-out, rotate .12s ease-out, transform .08s; }
 
 /* the moving avatar: animated in the lobby and profiles, a still picture at the table */
 .avatar .kv-anim, .avatar .kv-still { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -2658,3 +2658,31 @@ body.calm .challenge-chip { animation: none; }
 .ch-result-card.won .ch-r-big { color: #ffe9a3; }
 .ch-r-sub { font-size: 13px; opacity: .85; }
 .ch-result-card button { margin-top: 10px; padding: 8px 26px; border-radius: 999px; border: 2px solid #ffd36b; background: #7a1d1d; color: #ffd36b; font-weight: 800; cursor: pointer; }
+
+/* ---- Phones: the leaderboard uses the whole pop-up height (it was capped at 520px with big rows, so only two players showed) ---- */
+body.phone .modal.lb-modal { height: calc(100% - 20px); }
+body.phone .modal.lb-modal .modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.phone .lb-title { flex: none; font-size: 40px; letter-spacing: 4px; margin-bottom: 6px; }
+body.phone .lb-title img { width: 44px; height: 44px; }
+body.phone .lb-main { max-height: none; }
+body.phone .lb-main > .lb-list { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+body.phone .lb-side { min-height: 0; overflow-y: auto; }
+body.phone .lb-modal .tabs { margin-bottom: 8px; }
+body.phone .lb-modal .tab { height: 60px; font-size: 30px; }
+body.phone .lb-head { font-size: 16px; padding-bottom: 2px; }
+body.phone .lb-list { gap: 6px; }
+body.phone .lb-row { padding-top: 3px; padding-bottom: 3px; gap: 12px; }
+body.phone .lb-row .avatar, body.phone .lb-row img.avatar { width: 40px !important; height: 40px !important; }
+body.phone .lb-name { font-size: 30px; }
+body.phone .lb-earn { font-size: 32px; min-width: 200px; }
+body.phone .lb-row.top { padding-top: 4px; padding-bottom: 4px; }
+body.phone .lb-row.top .lb-name { font-size: 34px; }
+body.phone .lb-row.top .lb-earn { font-size: 36px; }
+body.phone .medal-img { width: 56px; height: 56px; margin: -4px 0; }
+body.phone .lb-row.t1 .medal-img { width: 62px; height: 62px; margin: -4px 0; }
+body.phone .lb-row:not(.top) .lb-rank { width: 38px; height: 38px; font-size: 22px; }
+body.phone .lb-note { font-size: 12px; line-height: 1.25; margin-top: 4px; }
+body.phone .lb-me { margin-top: 6px; padding: 4px 16px; }
+
+/* touch screens: taps act at once (no double-tap-zoom wait) */
+button, [role="button"], [role="tab"], .hcard, .tcard, .modal, .tab, .ring-btn { touch-action: manipulation; }

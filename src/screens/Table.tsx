@@ -626,7 +626,7 @@ function TrickCards({ st, rel }: { st: PublicState; rel: (seat: number) => strin
         // transform only: animating a shadow repaints every frame, which made cards stutter on iPhones
         { transform: `${mv} rotate(${tilt}deg) scale(${startScale})` },
         { transform: end.t },
-      ], { duration: ios ? (mine ? 340 : 440) : (mine ? 480 : 620), easing: 'cubic-bezier(.22,.85,.3,1)' });
+      ], { duration: ios ? (mine ? 250 : 380) : (mine ? 480 : 620), easing: 'cubic-bezier(.22,.85,.3,1)' });
       if (ios) anim.onfinish = () => { el.style.willChange = ''; };
       if (mine) playedFrom.at = 0;
     });
